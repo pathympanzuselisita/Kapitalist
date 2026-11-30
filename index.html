@@ -3,20 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Le Grand Jeu du 95</title>
-  <meta name="description" content="Jeu de plateau d'achat de propriétés avec les villes du Val-d'Oise, jouable dans le navigateur.">
+  <title>Kapitalist</title>
+  <meta name="description" content="Jeu de plateau d'achat de propriétés en 3D avec les villes du Val-d'Oise, jouable dans le navigateur.">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="app">
     <main id="board-wrap">
       <div id="board"></div>
+      <div id="fx-layer"></div>
+      <div id="view-btns" hidden>
+        <button class="btn alt sm" data-act="resetview" title="Recentrer la vue">🎯</button>
+        <button class="btn alt sm" data-act="topview" title="Vue du dessus">⬇️</button>
+      </div>
     </main>
     <aside id="side">
       <header class="panel side-head">
-        <h1>Le Grand Jeu du 95</h1>
+        <h1>Kapitalist <small>95</small></h1>
         <div class="head-btns">
-          <button class="btn alt sm" data-act="rules">Règles</button>
+          <button class="btn alt sm" data-act="rules" title="Règles">📜</button>
+          <button class="btn alt sm" data-act="settings" title="Paramètres">⚙️</button>
           <button class="btn alt sm" data-act="newgame">Nouvelle partie</button>
         </div>
       </header>
@@ -30,6 +43,9 @@
     <div class="modal-box" id="modal-box"></div>
   </div>
 
+  <script src="config.js"></script>
+  <script src="board2d.js"></script>
+  <script src="board3d.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le Grand Jeu du 95</title>
+  <meta name="description" content="Jeu de plateau d'achat de propriétés avec les villes du Val-d'Oise, jouable dans le navigateur.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <main id="board-wrap">
+      <div id="board"></div>
+    </main>
+    <aside id="side">
+      <header class="panel side-head">
+        <h1>Le Grand Jeu du 95</h1>
+        <div class="head-btns">
+          <button class="btn alt sm" data-act="rules">Règles</button>
+          <button class="btn alt sm" data-act="newgame">Nouvelle partie</button>
+        </div>
+      </header>
+      <section id="controls" class="panel"></section>
+      <section id="players" class="panel"></section>
+      <section id="log" class="panel"></section>
+    </aside>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-box" id="modal-box"></div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

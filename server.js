@@ -288,6 +288,17 @@ app.post('/api/games', route(async (req, res) => {
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route inconnue.' }));
 
 /* ---------------------------- fichiers du jeu ---------------------------- */
+// Page d'accueil : chaque fichier du jeu reçoit un numéro de version (le commit déployé),
+// ce qui oblige les navigateurs à télécharger la nouvelle version après chaque mise en ligne.
+const fs = require('fs');
+const BUILD = (process.env.RENDER_GIT_COMMIT || String(Date.now())).slice(0, 10);
+const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8')
+  .replace(/(src|href)="(?!https?:|\/\/)([^"?#]+\.(?:js|css|webp|png))"/g, `$1="$2?v=${BUILD}"`);
+app.get(['/', '/index.html'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('html').send(INDEX);
+});
+
 // HTML, JS et CSS sont toujours revalidés : une mise à jour est visible tout de suite
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html'],

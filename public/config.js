@@ -24,7 +24,7 @@ const GROUPS = [
 // rent = [terrain nu, 1 maison, 2 maisons, 3 maisons, 4 maisons, hôtel]
 const prop = (name, group, price, rent) => ({ type: 'prop', name, group, price, rent });
 const CHANCE_SP = { type: 'chance', name: 'Coup de bol' };
-const CHEST_SP = { type: 'chest', name: 'Caisse du 95' };
+const CHEST_SP = { type: 'chest', name: 'Caisse des dépôts' };
 
 // 44 cases : 4 coins + 10 cases par côté
 const SPACES = [
@@ -60,7 +60,7 @@ const SPACES = [
   /* 29 */ prop('Sannois', 5, 230, [19, 95, 275, 725, 900, 1075]),
   /* 30 */ { type: 'utility', name: 'Eau du 95', price: 150, icon: '🚰' },
   /* 31 */ prop('Eaubonne', 5, 250, [21, 105, 315, 775, 950, 1125]),
-  /* 32 */ { type: 'tax', name: 'Taxe foncière', amount: 100 },
+  /* 32 */ { type: 'tax', name: 'Taxe de luxe', amount: 100 },
   /* 33 */ { type: 'gotojail', name: 'Allez en prison' },
   /* 34 */ prop('Taverny', 6, 260, [22, 110, 330, 800, 975, 1150]),
   /* 35 */ prop('Herblay', 6, 260, [22, 110, 330, 800, 975, 1150]),

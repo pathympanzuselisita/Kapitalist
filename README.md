@@ -1,6 +1,6 @@
 <p align="center"><img src="public/img/logo-512.png" alt="Kapitalist" width="260"></p>
 
-# Kapitalist — Édition Val-d'Oise
+# Kapitalist
 
 Un jeu de plateau d'achat de propriétés **en 3D** avec les villes du Val-d'Oise (95), jouable dans le navigateur,
 avec **comptes joueurs**, **liste d'amis** et statistiques.

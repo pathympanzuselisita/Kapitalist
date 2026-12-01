@@ -222,7 +222,7 @@ function drawCard(type, p) {
   if (card.keep) p.jailCards.push({ type, idx }); else deck.push(idx);
   S.card = { type, text: card.t };
   fx({ t: 'card', type, text: card.t, pid: p.id });
-  log(`${type === 'chance' ? '🍀 Coup de bol' : '📦 Caisse du 95'} — ${p.name} : « ${card.t} »`);
+  log(`${type === 'chance' ? '🍀 Coup de bol' : '📦 Caisse des dépôts'} — ${p.name} : « ${card.t} »`);
   card.f(p);
 }
 
@@ -681,7 +681,7 @@ async function resetRenderer() {
   el.innerHTML = '';
   let use3D = SET.quality !== '2d';
   if (use3D) {
-    el.innerHTML = '<div class="loading3d"><img src="img/logo.webp" alt=""><span>Chargement du plateau 3D…</span></div>';
+    el.innerHTML = '<div class="loading3d"><img src="img/logo-t.webp" alt=""><span>Chargement du plateau 3D…</span></div>';
     use3D = await loadThree();
     el.innerHTML = '';
     if (!use3D) toast('La 3D n\'a pas pu être chargée : affichage en 2D.');
@@ -785,8 +785,8 @@ function showCard(type, text, auto) {
     const el = document.createElement('div');
     el.className = `card-fx ${type}`;
     el.innerHTML = `<div class="card-inner">
-        <div class="card-face card-back"><span>${type === 'chance' ? '🍀' : '📦'}</span><b>${type === 'chance' ? 'COUP DE BOL' : 'CAISSE DU 95'}</b></div>
-        <div class="card-face card-front"><div class="card-h">${type === 'chance' ? '🍀 Coup de bol' : '📦 Caisse du 95'}</div><p>${esc(text)}</p><small>${auto ? '' : 'Touchez pour continuer'}</small></div>
+        <div class="card-face card-back"><span>${type === 'chance' ? '🍀' : '📦'}</span><b>${type === 'chance' ? 'COUP DE BOL' : 'CAISSE DES DÉPÔTS'}</b></div>
+        <div class="card-face card-front"><div class="card-h">${type === 'chance' ? '🍀 Coup de bol' : '📦 Caisse des dépôts'}</div><p>${esc(text)}</p><small>${auto ? '' : 'Touchez pour continuer'}</small></div>
       </div>`;
     layer.appendChild(el);
     let done = false;
@@ -983,7 +983,7 @@ function showInfo(i) {
     parking: 'Une pause bien méritée : il ne se passe rien.',
     gotojail: 'Direction la prison, sans passer par Départ.',
     chance: 'Tirez une carte Coup de bol.',
-    chest: 'Tirez une carte Caisse du 95.',
+    chest: 'Tirez une carte Caisse des dépôts.',
     tax: `Payez ${fmt(sp.amount || 0)} à la banque.`,
   }[sp.type] || '';
   openModal(`<h2>${esc(sp.name)}</h2><p>${txt}</p><div class="row end"><button class="btn alt" data-act="close">Fermer</button></div>`);

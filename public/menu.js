@@ -75,7 +75,7 @@ const Menu = (() => {
       return;
     }
     const head = screen === 'auth'
-      ? '<img class="auth-logo" src="img/logo.webp" alt="Kapitalist">'
+      ? '<img class="auth-logo" src="img/logo-t.webp" alt="Kapitalist">'
       : `<header class="mp-head"><h2>${TITLES[screen]}</h2><button class="btn ghost" data-act="m-go" data-arg="home">← Retour</button></header>`;
     el.innerHTML = `<div class="mpanel ${['lobby', 'friends', 'profile'].includes(screen) ? 'wide' : ''}">${head}${msgHtml()}${SCREENS[screen]()}</div>`;
     const f = el.querySelector('[autofocus]');
@@ -105,8 +105,7 @@ const Menu = (() => {
       const net = Accounts.mode !== 'online' ? ['', 'Mode local'] : Net.connected() ? ['ok', `Serveur connecté${online ? ` · ${online} ami${online > 1 ? 's' : ''} en ligne` : ''}`] : ['off', 'Connexion au serveur…'];
       return `
         <div class="menu-left">
-          <img class="menu-logo" src="img/logo.webp" alt="Kapitalist">
-          <div class="menu-tag">Édition Val-d'Oise</div>
+          <img class="menu-logo" src="img/logo-t.webp" alt="Kapitalist">
           <nav class="menu-nav">${items.map(([act, arg, label, cls]) => `<button class="${cls}" data-act="${act}" ${arg ? `data-arg="${arg}"` : ''}>${label}</button>`).join('')}</nav>
         </div>
         <button class="user-chip" data-act="m-go" data-arg="profile">${avatarHtml(u.avatar)}

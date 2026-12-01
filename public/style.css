@@ -745,9 +745,77 @@ body.in-menu { overflow: hidden; }
   .mpanel { padding: 20px 18px; }
 }
 /* le fond noir du logo se fond dans le décor */
-.auth-logo, .menu-logo, .splash-logo, .loading3d img { mix-blend-mode: lighten; }
+/* logo à fond transparent : img/logo-t.webp */
 @media (max-width: 760px) {
   #menu[data-screen=home] { flex-direction: column; overflow: auto; }
   #menu[data-screen=home] .net-status { position: static; padding: 0 24px 28px; }
   .menu-left { padding-bottom: 20px; }
+}
+
+/* écran titre : texte adapté au tactile */
+.splash-press .on-touch { display: none; }
+@media (pointer: coarse) { .splash-press .on-key { display: none; } .splash-press .on-touch { display: inline; } }
+
+/* =====================================================================
+   MOBILE EN PAYSAGE : plateau à gauche (hauteur de l'écran), commandes à droite
+   ===================================================================== */
+@media (orientation: landscape) and (max-height: 540px) {
+  body { overflow: hidden; }
+  #app { flex-direction: row; align-items: stretch; gap: 6px; padding: 6px; height: 100vh; height: 100dvh; }
+  #board-wrap { flex: 0 0 auto; }
+  #board { width: calc(100dvh - 12px); height: calc(100dvh - 12px); min-width: 0; }
+  #side { flex: 1; width: auto; min-width: 0; max-height: calc(100dvh - 12px); overflow-y: auto; gap: 6px; -webkit-overflow-scrolling: touch; }
+  .panel { padding: 8px 10px; border-radius: 10px; }
+  .panel h2 { font-size: 11px; margin-bottom: 4px; }
+  .side-head { display: none; }            /* menu, paramètres et son sont déjà sur le plateau */
+  .turn-title { font-size: 14px; margin-bottom: 2px; }
+  .turn-title .tok, .pl .tok { width: 24px; height: 24px; font-size: 14px; }
+  #controls p { margin: 3px 0; font-size: 13px; }
+  .btn { padding: 7px 10px; font-size: 13px; }
+  .btn.big { font-size: 15px; padding: 9px 12px; }
+  .row { margin-top: 5px; gap: 5px; }
+  .row.sub { margin-top: 6px; padding-top: 6px; }
+  .row.sub .muted { display: none; }
+  .pl { padding: 5px 7px; margin-bottom: 4px; }
+  .pl-props { margin-top: 3px; }
+  .chip { height: 16px; min-width: 13px; font-size: 9px; }
+  #log { min-height: 70px; max-height: none; }
+  #log ul { font-size: 12px; }
+  #board-tools { top: 6px; right: 6px; gap: 4px; }
+  #board-tools .btn, #view-btns .btn { min-width: 32px; padding: 5px 7px; font-size: 13px; }
+  #view-btns { right: 6px; bottom: 6px; }
+  .auction-bid { font-size: 22px; }
+  .card-fx { width: min(260px, 60%); }
+  .card-front p { font-size: 13px; }
+  .cube { width: 48px; height: 48px; }
+  .f1 { transform: translateZ(24px); } .f6 { transform: rotateY(180deg) translateZ(24px); }
+  .f3 { transform: rotateY(90deg) translateZ(24px); } .f4 { transform: rotateY(-90deg) translateZ(24px); }
+  .f5 { transform: rotateX(90deg) translateZ(24px); } .f2 { transform: rotateX(-90deg) translateZ(24px); }
+  .face .pip::after { width: 8px; height: 8px; }
+
+  /* menu en paysage */
+  #menu[data-screen=home] { flex-direction: row; overflow: auto; }
+  .menu-left { padding: 14px 0 14px 5vw; gap: 1vh; justify-content: center; }
+  .menu-logo { width: auto; height: 30vh; max-height: 30vh; margin-left: -6px; }
+  .menu-tag { font-size: 10px; margin: 0 0 4px; }
+  .menu-nav { width: auto; max-width: none; display: grid; grid-template-columns: auto auto; column-gap: 10px; row-gap: 0; }
+  .menu-nav button { font-size: .85rem; padding: 6px 12px; }
+  .menu-nav button.big { grid-column: 1 / -1; font-size: 1.5rem; padding: 4px 12px; }
+  .menu-nav button.dim { margin-top: 0; }
+  #menu[data-screen=home] .net-status { position: absolute; padding: 0; right: 16px; bottom: 10px; }
+  .user-chip { right: 14px; top: 10px; padding: 5px 12px 5px 5px; }
+  .user-chip .m-avatar { width: 34px; height: 34px; font-size: 18px; }
+  #menu { padding: 10px; }
+  .mpanel { padding: 14px 18px; max-height: calc(100dvh - 20px); }
+  .mp-head { margin-bottom: 10px; padding-bottom: 8px; }
+  .mp-head h2 { font-size: 20px; }
+  .auth-logo { width: auto; height: 22vh; margin: -4px auto 8px; }
+  .modal-box { max-height: calc(100dvh - 16px); padding: 14px 18px; }
+
+  /* écran titre en paysage */
+  #splash { gap: 1vh; }
+  .splash-logo { width: auto; height: 50vh; }
+  .splash-press { margin-top: 4vh; font-size: 13px; }
+  .splash-hint { bottom: 10px; }
+  #splash::before { top: 8vh; } #splash::after { bottom: 12vh; }
 }

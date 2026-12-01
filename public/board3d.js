@@ -328,7 +328,7 @@ const Board3D = (() => {
     ctx.fillStyle = '#53a56c'; ctx.font = `italic 700 ${0.24 * px}px "Saira", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = 'center';
     ctx.fillText("l'Oise", 2.4 * px, -2.15 * px); ctx.fillText('la Seine', -2.1 * px, 3.45 * px);
     // pioches de cartes
-    [[-2.35, -2.35, '#00f177', '#01090b', '🍀', 'COUP DE BOL'], [2.35, 2.35, '#fcf2da', '#01090b', '📦', 'CAISSE DU 95']].forEach(([x, y, col, ink, e, t]) => {
+    [[-2.35, -2.35, '#00f177', '#01090b', '🍀', 'COUP DE BOL'], [2.35, 2.35, '#fcf2da', '#01090b', '📦', 'CAISSE DES DÉPÔTS']].forEach(([x, y, col, ink, e, t]) => {
       ctx.save(); ctx.translate(x * px, y * px); ctx.rotate(-Math.PI / 4);
       ctx.fillStyle = col; ctx.strokeStyle = '#01090b'; ctx.lineWidth = 0.04 * px;
       roundRect(ctx, -0.8 * px, -0.5 * px, 1.6 * px, 1.0 * px, 0.1 * px); ctx.fill(); ctx.stroke();

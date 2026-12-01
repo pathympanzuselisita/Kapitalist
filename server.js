@@ -187,7 +187,16 @@ app.post('/api/pgu-login', route(async (req, res) => {
   try { c = await pgu.verify(req.body.token); }
   catch (e) { console.error('PGU :', e.message); fail(503, 'Le service PGU ne répond pas, réessayez dans un instant.'); }
   if (!c) fail(401, 'Lien de connexion PGU invalide ou expiré : relancez le jeu depuis le launcher.');
-  let { rows: [u] } = await db.query('select id, pgu_av from users where pgu_id = $1', [c.sub]);
+  let { rows: [u] } = await db.query('select id, pseudo, pgu_av from users where pgu_id = $1', [c.sub]);
+  if (u && u.pseudo !== c.name && PSEUDO_RE.test(c.name)) {
+    // Pseudo changé sur PGU : repris ici (avec un chiffre s'il est déjà pris par quelqu'un d'autre)
+    for (let i = 1; i <= 50; i++) {
+      const n = i === 1 ? '' : String(i), pseudo = c.name.slice(0, 16 - n.length) + n;
+      if (pseudo === u.pseudo) break;
+      try { await db.query('update users set pseudo = $1, pseudo_lower = $2 where id = $3', [pseudo, norm(pseudo), u.id]); break; }
+      catch (e) { if (e.code !== '23505') throw e; }
+    }
+  }
   if (!u) {
     // Compte créé au premier passage, avec le pseudo du profil PGU (Pathy -> Pathy2 s'il est déjà pris ici)
     const base = PSEUDO_RE.test(c.name) ? c.name : 'Joueur';

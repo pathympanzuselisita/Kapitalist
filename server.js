@@ -288,7 +288,14 @@ app.post('/api/games', route(async (req, res) => {
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route inconnue.' }));
 
 /* ---------------------------- fichiers du jeu ---------------------------- */
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: PROD ? '1h' : 0 }));
+// HTML, JS et CSS sont toujours revalidés : une mise à jour est visible tout de suite
+app.use(express.static(path.join(__dirname, 'public'), {
+  extensions: ['html'],
+  setHeaders(res, file) {
+    if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+    else res.setHeader('Cache-Control', 'public, max-age=86400');
+  },
+}));
 
 db.query(SCHEMA)
   .then(() => {

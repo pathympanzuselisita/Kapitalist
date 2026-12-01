@@ -12,7 +12,8 @@ const QUALITY = {
 
 const Board3D = (() => {
   let T, q, container, renderer, scene, camera, controls, ro, raf = 0;
-  let dirty = true, paused = false, logoImg = null;
+  let dirty = true, logoImg = null;
+  let cinematic = false, cineT = 0, lastNow = 0;
   let boardTexture;
   const tweens = new Set();
   const animators = new Set();
@@ -331,7 +332,8 @@ const Board3D = (() => {
       ctx.save(); ctx.translate(x * px, y * px); ctx.rotate(-Math.PI / 4);
       ctx.fillStyle = col; ctx.strokeStyle = '#01090b'; ctx.lineWidth = 0.04 * px;
       roundRect(ctx, -0.8 * px, -0.5 * px, 1.6 * px, 1.0 * px, 0.1 * px); ctx.fill(); ctx.stroke();
-      emoji(ctx, e, -0.13, 0.34, px); drawText(ctx, t, 0.27, 0.15, px, 1.5, 900, ink);
+      if (logo) ctx.drawImage(logo, 190, 150, 840, 730, -0.26 * px, -0.42 * px, 0.52 * px, 0.45 * px); else emoji(ctx, e, -0.13, 0.34, px);
+      drawText(ctx, t, 0.27, 0.15, px, 1.5, 900, ink);
       ctx.restore();
     });
     // logo du jeu
@@ -344,6 +346,19 @@ const Board3D = (() => {
     for (let i = 0; i < N_SPACES; i++) drawTile(ctx, i, px);
     ctx.strokeStyle = '#01090b'; ctx.lineWidth = 0.04 * px; ctx.strokeRect(0, 0, size, size);
     ctx.strokeRect(CORNER * px, CORNER * px, (BOARD_L - 2 * CORNER) * px, (BOARD_L - 2 * CORNER) * px);
+    return c;
+  }
+  function drawEdge(logo) {
+    const W = 2048, Hh = 46, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+    const x = c.getContext('2d');
+    x.fillStyle = '#01090b'; x.fillRect(0, 0, W, Hh);
+    x.fillStyle = '#00f177'; x.fillRect(0, Hh - 5, W, 3);
+    x.font = 'italic 900 30px "Saira", system-ui, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center';
+    for (let k = 0; k < 3; k++) {
+      const cx = W / 6 + k * W / 3;
+      if (logo) x.drawImage(logo, 190, 150, 840, 730, cx - 125, 4, 40, 35);
+      x.fillStyle = '#fcf2da'; x.fillText('KAPITALIST', cx + 20, 22);
+    }
     return c;
   }
   function roundRect(ctx, x, y, w, h, r) {
@@ -372,8 +387,9 @@ const Board3D = (() => {
         ctx.rotate(rot);
         if (sp.type === 'go') {
           drawText(ctx, `Recevez ${GO_SALARY} € en passant`, -0.45, 0.13, px, 1.6, 600);
-          drawText(ctx, 'DÉPART', 0.02, 0.36, px, 2, 900, '#00a85a');
-          emoji(ctx, '⬅️', 0.5, 0.4, px);
+          drawText(ctx, 'DÉPART', 0.0, 0.36, px, 2, 900, '#00a85a');
+          if (logoImg) ctx.drawImage(logoImg, 190, 150, 840, 730, -0.62 * px, 0.25 * px, 0.5 * px, 0.43 * px);
+          emoji(ctx, '⬅️', 0.47, 0.34, px);
         } else if (sp.type === 'parking') {
           emoji(ctx, '🅿️', -0.3, 0.55, px); drawText(ctx, 'PARKING', 0.25, 0.24, px, 2, 900); drawText(ctx, 'gratuit', 0.5, 0.15, px, 2, 500);
         } else {
@@ -511,15 +527,29 @@ const Board3D = (() => {
 
   function loop(now) {
     raf = requestAnimationFrame(loop);
-    if (paused && !tweens.size) return;
+    const dt = Math.min(0.1, (now - (lastNow || now)) / 1000); lastNow = now;
     let need = dirty;
     if (tweens.size) { tweens.forEach(t => t.step(now)); need = true; }
     if (q.live && SET.anim && animators.size) { animators.forEach(a => a(now)); need = true; }
-    if (controls.update()) need = true;
+    if (cinematic) { if (q.live && SET.anim) cineT += dt; cineShot(); need = need || q.live; }
+    else if (controls.update()) need = true;
     if (need) { renderer.render(scene, camera); dirty = false; }
   }
 
   /* ------------------------------- caméra ------------------------------- */
+  // Plan « cinéma » du menu : la caméra tourne lentement au ras des monuments,
+  // le plateau est décalé vers la droite pour laisser la place au menu à gauche.
+  function cineShot() {
+    const a = 0.75 + cineT * 0.045;
+    const R = 9.2 + Math.sin(cineT * 0.11) * 1.2, H = 3.1 + Math.sin(cineT * 0.17) * 0.5;
+    camera.position.set(Math.cos(a) * R, H, Math.sin(a) * R);
+    const dir = new T.Vector3(-camera.position.x, 0, -camera.position.z).normalize();
+    const right = new T.Vector3(-dir.z, 0, dir.x);
+    const aspect = container.clientWidth / Math.max(1, container.clientHeight);
+    const k = aspect > 1.15 ? 2.4 : 0;
+    camera.lookAt(new T.Vector3(0, 0.4, 0).addScaledVector(right, -k));
+  }
+
   function defaultCam(top = false) {
     const a = container.clientWidth / Math.max(1, container.clientHeight);
     const f = Math.max(1, 1.05 / a);
@@ -594,6 +624,12 @@ const Board3D = (() => {
     // table + plateau
     const table = flat(60, 60, '#03130d', 0, -0.16, 0); table.receiveShadow = q.shadows; scene.add(table);
     const base = box(BOARD_L + 0.3, 0.3, BOARD_L + 0.3, '#1d5c3a', 0, -0.15, 0); base.receiveShadow = true; base.castShadow = q.shadows; scene.add(base);
+    // bandeau aux couleurs du logo sur les quatre bords du plateau
+    const edgeTex = new T.CanvasTexture(drawEdge(logoImg)); edgeTex.colorSpace = T.SRGBColorSpace; disposables.push(edgeTex);
+    const edgeMat = q.standard ? new T.MeshStandardMaterial({ map: edgeTex, roughness: 0.6 }) : new T.MeshLambertMaterial({ map: edgeTex });
+    disposables.push(edgeMat);
+    const capMat = M('#0b2a1b');
+    base.material = [edgeMat, edgeMat, capMat, capMat, edgeMat, edgeMat];
     boardTexture = new T.CanvasTexture(drawBoardTexture(q.tex, logoImg));
     boardTexture.colorSpace = T.SRGBColorSpace;
     boardTexture.anisotropy = q.standard ? renderer.capabilities.getMaxAnisotropy() : 1;
@@ -708,14 +744,20 @@ const Board3D = (() => {
       shown[pid] = to;
     },
     // le plateau ne se redessine plus quand le menu le recouvre (économise la batterie)
-    setPaused(on) { paused = !!on; dirty = true; },
+    setCinematic(on) {
+      if (!controls || cinematic === !!on) return;
+      cinematic = !!on;
+      controls.enabled = !cinematic;
+      if (!cinematic) { camera.position.copy(defaultCam()); controls.target.set(0, 0, 0.8); camera.lookAt(controls.target); controls.update(); }
+      dirty = true;
+    },
     resetView: () => moveCamera(false),
     topView: () => moveCamera(true),
     dispose() {
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect();
       tweens.clear(); animators.clear();
-      if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
+      if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach(m => { if (m.map && m.map.isTexture) m.map.dispose(); }); });
       matCache.forEach(m => m.dispose()); matCache.clear();
       disposables.forEach(d => d.dispose()); disposables.length = 0;
       windowTex = null;

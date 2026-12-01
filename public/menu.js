@@ -4,9 +4,9 @@
    nouvelle partie, paramètres.
    ===================================================================== */
 const Menu = (() => {
-  let el = null, panel = null;
+  let el = null;
   let screen = 'home', msg = null, authTab = 'login', ngRows = [];
-  const AUTH_SCREENS = ['newgame', 'profile', 'friends', 'lobby'];
+  const AUTH_SCREENS = ['home', 'newgame', 'online', 'profile', 'friends', 'lobby'];
 
   const isOpen = () => !!el && !el.hidden;
   const setMsg = (text, type = 'err') => { msg = { text, type }; };
@@ -15,68 +15,103 @@ const Menu = (() => {
   const avatarHtml = (a, big) => `<span class="m-avatar ${big ? 'big' : ''}">${a}</span>`;
 
   function open(s = 'home') {
-    if (!el) { el = $('#menu'); panel = $('#menu-panel'); }
+    if (!el) el = $('#menu');
+    $('#splash').hidden = true;
     el.hidden = false;
     closeModal();
-    go(s);
-    if (R && R.setPaused) R.setPaused(true);
-    Sound.setInGame(false);
     document.body.classList.add('in-menu');
+    if (R && R.setCinematic) R.setCinematic(true);
+    Sound.setInGame(false);
+    go(s);
     Accounts.refresh().then(() => { if (isOpen()) draw(); });
   }
   function hide() {
     if (!el) return;
     el.hidden = true;
-    if (R && R.setPaused) R.setPaused(false);
+    $('#splash').hidden = true;
     document.body.classList.remove('in-menu');
+    if (R && R.setCinematic) R.setCinematic(false);
     if (S) render();
   }
+  // Écran titre : « Appuyez sur une touche »
+  function splash() {
+    if (!el) el = $('#menu');
+    el.hidden = true;
+    $('#splash').hidden = false;
+    document.body.classList.add('in-menu');
+    if (R && R.setCinematic) R.setCinematic(true);
+    const go = e => {
+      if (e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+      ['keydown', 'pointerdown'].forEach(t => document.removeEventListener(t, go, true));
+      if ($('#splash').hidden) return;
+      e.preventDefault();
+      // empêche le même appui de « cliquer » sur le menu qui apparaît dessous
+      const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+      document.addEventListener('click', swallow, true);
+      setTimeout(() => document.removeEventListener('click', swallow, true), 450);
+      Sound.sfx('turn');
+      open('home');
+    };
+    ['keydown', 'pointerdown'].forEach(t => document.addEventListener(t, go, true));
+  }
   function go(s) {
-    if (AUTH_SCREENS.includes(s) && !Accounts.current()) { s = 'auth'; setMsg('Connectez-vous ou créez un compte pour jouer.', 'info'); }
-    else if (s !== screen) msg = null;
+    if (AUTH_SCREENS.includes(s) && !Accounts.current()) {
+      if (s !== 'home') setMsg('Connectez-vous ou créez un compte pour jouer.', 'info');
+      s = 'auth';
+    } else if (s !== screen) msg = null;
     if (s === 'newgame' && screen !== 'newgame') initNewGame();
     screen = s;
     draw();
   }
 
+  const TITLES = { profile: 'Profil', friends: 'Amis', newgame: 'Jouer', online: 'Jouer en ligne', lobby: 'Salon en ligne' };
   function draw() {
-    if (!panel) return;
+    if (!el) return;
     if (AUTH_SCREENS.includes(screen) && !Accounts.current()) screen = 'auth';
-    const back = screen !== 'home' ? `<button class="m-back" data-act="m-go" data-arg="home" aria-label="Retour">←</button>` : '';
-    const title = { home: '', auth: 'Compte', profile: 'Mon profil', friends: 'Mes amis', newgame: 'Nouvelle partie', lobby: 'Salon en ligne' }[screen];
-    panel.innerHTML = `
-      <div class="m-head">${back}
-        <div class="m-logo ${screen === 'home' ? 'big' : ''}"><img src="img/logo.webp" alt="Kapitalist"><small>Édition Val-d'Oise</small></div>
-        ${title ? `<h2 class="m-title">${title}</h2>` : ''}
-      </div>
-      <div class="m-body">${msgHtml()}${SCREENS[screen]()}</div>`;
-    const f = panel.querySelector('[autofocus]');
-    if (f) f.focus();
+    el.dataset.screen = screen;
+    if (screen === 'home') {
+      el.innerHTML = SCREENS.home();
+      if (msg) { toast(msg.text); msg = null; }
+      return;
+    }
+    const head = screen === 'auth'
+      ? '<img class="auth-logo" src="img/logo.webp" alt="Kapitalist">'
+      : `<header class="mp-head"><h2>${TITLES[screen]}</h2><button class="btn ghost" data-act="m-go" data-arg="home">← Retour</button></header>`;
+    el.innerHTML = `<div class="mpanel ${['lobby', 'friends', 'profile'].includes(screen) ? 'wide' : ''}">${head}${msgHtml()}${SCREENS[screen]()}</div>`;
+    const f = el.querySelector('[autofocus]');
+    if (f && matchMedia('(pointer: fine)').matches) f.focus();
   }
 
   /* ------------------------------ écrans ------------------------------ */
   const SCREENS = {
     home() {
       const u = Accounts.current();
-      const saved = u && !S ? loadSaved() : null;
+      const saved = !S ? loadSaved() : null;
       const inGame = S && S.phase !== 'gameover';
-      const lock = u ? '' : '<span class="m-lock">🔒</span>';
-      const badge = u && u.requestsIn.length ? `<span class="m-badge">${u.requestsIn.length}</span>` : '';
+      const inLobby = Net.room && Net.room.status === 'lobby';
+      const badge = u.requestsIn.length ? ` <span class="m-badge">${u.requestsIn.length}</span>` : '';
+      const items = [];
+      if (inGame) items.push(['m-close', '', 'Reprendre la partie', 'big']);
+      else if (inLobby) items.push(['m-go', 'lobby', `Retour au salon ${Net.room.code}`, 'big']);
+      else if (saved && saved.phase !== 'gameover') items.push(['m-resume', '', 'Continuer la partie', 'big']);
+      items.push(['m-go', 'newgame', 'Jouer', items.length ? '' : 'big']);
+      if (Accounts.mode === 'online') items.push(['m-go', 'online', 'Jouer en ligne', '']);
+      items.push(['m-go', 'friends', `Amis${badge}`, '']);
+      items.push(['m-go', 'profile', 'Profil', '']);
+      items.push(['settings', '', 'Paramètres', '']);
+      items.push(['rules', '', 'Règles du jeu', '']);
+      items.push(['m-logout', '', 'Se déconnecter', 'dim']);
+      const online = u.friends.filter(f => f.online).length;
+      const net = Accounts.mode !== 'online' ? ['', 'Mode local'] : Net.connected() ? ['ok', `Serveur connecté${online ? ` · ${online} ami${online > 1 ? 's' : ''} en ligne` : ''}`] : ['off', 'Connexion au serveur…'];
       return `
-        ${u ? `<div class="m-user">${avatarHtml(u.avatar)}<div><b>${esc(u.pseudo)}</b>
-            <small>${u.stats.wins} victoire${u.stats.wins > 1 ? 's' : ''} · ${u.stats.played} partie${u.stats.played > 1 ? 's' : ''}</small></div></div>`
-          : `<p class="m-intro">Bienvenue dans le jeu de l'immobilier du Val-d'Oise ! Créez un compte pour jouer.</p>`}
-        <nav class="m-nav">
-          ${inGame ? `<button class="mbtn primary" data-act="m-close">▶ Retour à la partie</button>` : ''}
-          ${Net.room && Net.room.status === 'lobby' ? `<button class="mbtn primary" data-act="m-go" data-arg="lobby">▶ Retour au salon ${Net.room.code}</button>` : ''}
-          ${saved && saved.phase !== 'gameover' && !inGame ? `<button class="mbtn primary" data-act="m-resume">▶ Reprendre la partie</button>` : ''}
-          ${u ? '' : `<button class="mbtn primary" data-act="m-go" data-arg="auth">🔐 Se connecter / Créer un compte</button>`}
-          <button class="mbtn ${inGame || saved ? '' : u ? 'primary' : ''}" data-act="m-go" data-arg="newgame">🎲 Nouvelle partie ${lock}</button>
-          <button class="mbtn" data-act="m-go" data-arg="profile">👤 Profil ${lock}</button>
-          <button class="mbtn" data-act="m-go" data-arg="friends">👥 Amis ${badge}${lock}</button>
-          <button class="mbtn" data-act="settings">⚙️ Paramètres</button>
-        </nav>
-        <div class="m-foot"><button class="link" data-act="rules">📜 Règles du jeu</button></div>`;
+        <div class="menu-left">
+          <img class="menu-logo" src="img/logo.webp" alt="Kapitalist">
+          <div class="menu-tag">Édition Val-d'Oise</div>
+          <nav class="menu-nav">${items.map(([act, arg, label, cls]) => `<button class="${cls}" data-act="${act}" ${arg ? `data-arg="${arg}"` : ''}>${label}</button>`).join('')}</nav>
+        </div>
+        <button class="user-chip" data-act="m-go" data-arg="profile">${avatarHtml(u.avatar)}
+          <span><b>${esc(u.pseudo)}</b><small>${u.stats.wins} victoire${u.stats.wins > 1 ? 's' : ''} · ${u.stats.played} partie${u.stats.played > 1 ? 's' : ''}</small></span></button>
+        <div class="net-status ${net[0]}">● ${net[1]}</div>`;
     },
 
     auth() {
@@ -89,7 +124,8 @@ const Menu = (() => {
           <label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label>
           <button class="mbtn primary" type="submit">Se connecter</button>
         </form>
-        <p class="m-note">Pas encore de compte ? <button class="link" data-act="m-tab" data-arg="signup">Créez-en un</button>, c'est gratuit.</p>`;
+        <p class="m-note">Pas encore de compte ? <button class="link" data-act="m-tab" data-arg="signup">Créez-en un</button>, c'est gratuit.</p>
+        <div class="auth-foot"><button class="link" data-act="settings">Paramètres</button> · <button class="link" data-act="rules">Règles du jeu</button></div>`;
       return tabs + `
         <form data-form="signup" class="m-form">
           <label>Pseudo<input name="pseudo" autocomplete="username" maxlength="16" required autofocus placeholder="3 à 16 caractères"></label>
@@ -98,7 +134,8 @@ const Menu = (() => {
           <fieldset><legend>Votre pion</legend>${avatarPicker('🚗')}</fieldset>
           <button class="mbtn primary" type="submit">Créer mon compte</button>
         </form>
-        <p class="m-note">🔒 ${Accounts.mode === 'online' ? 'Votre compte est enregistré en ligne : retrouvez-le sur tous vos appareils.' : 'Votre compte est enregistré sur cet appareil, dans ce navigateur.'}</p>`;
+        <p class="m-note">🔒 ${Accounts.mode === 'online' ? 'Votre compte est enregistré en ligne : retrouvez-le sur tous vos appareils.' : 'Votre compte est enregistré sur cet appareil, dans ce navigateur.'}</p>
+        <div class="auth-foot"><button class="link" data-act="settings">Paramètres</button> · <button class="link" data-act="rules">Règles du jeu</button></div>`;
     },
 
     profile() {
@@ -153,7 +190,7 @@ const Menu = (() => {
         ${u.friends.length ? `<ul class="m-list">${u.friends.map(f => person(f,
           `<button class="btn alt sm" data-act="m-remove" data-arg="${f.id}" title="Retirer de mes amis">Retirer</button>`)).join('')}</ul>`
           : '<p class="m-empty">Vous n\'avez pas encore d\'amis. Envoyez une demande avec leur pseudo ou leur code ami !</p>'}
-        <p class="m-note">Vos amis peuvent ensuite rejoindre vos parties depuis « Nouvelle partie ».</p>`;
+        <p class="m-note">Invitez-les ensuite depuis « Jouer en ligne », ou ajoutez-les à une partie sur votre écran depuis « Jouer ».</p>`;
     },
 
     newgame() {
@@ -167,18 +204,7 @@ const Menu = (() => {
           ${r.kind === 'me' ? '<span></span>' : `<button class="btn alt sm" data-act="m-ngdel" data-arg="${k}" aria-label="Retirer">✕</button>`}
         </div>`).join('');
       const full = ngRows.length >= 6;
-      const online = Accounts.mode === 'online' ? `
-        <section class="m-card">
-          <h3>🌐 En ligne avec des amis</h3>
-          <p class="m-note">Chacun joue depuis son téléphone ou son ordinateur.</p>
-          <button class="mbtn primary" data-act="net-create">Créer un salon</button>
-          <form data-form="joinroom" class="m-form m-inline">
-            <label>Rejoindre avec un code<input name="code" maxlength="5" placeholder="ABCDE" autocomplete="off" style="text-transform:uppercase"></label>
-            <button class="mbtn" type="submit">Rejoindre</button>
-          </form>
-        </section>
-        <h3>📺 Sur cet écran</h3>` : '';
-      return `${online}
+      return `
         <p class="m-note">De 2 à 6 joueurs sur le même écran. Les parties comptent dans les statistiques des comptes.</p>
         <div class="ng-rows">${rows}</div>
         <div class="m-row wrap">
@@ -191,10 +217,18 @@ const Menu = (() => {
     },
   };
 
+  SCREENS.online = () => `
+    <p class="m-note">Chacun joue depuis son téléphone ou son ordinateur. Créez un salon et invitez vos amis, ou rejoignez celui d'un ami avec son code.</p>
+    <button class="mbtn primary" data-act="net-create">Créer un salon</button>
+    <form data-form="joinroom" class="m-form m-inline">
+      <label>Rejoindre avec un code<input name="code" maxlength="5" placeholder="ABCDE" autocomplete="off" style="text-transform:uppercase" autofocus></label>
+      <button class="mbtn" type="submit">Rejoindre</button>
+    </form>`;
+
   SCREENS.lobby = () => {
     const r = Net.room, u = Accounts.current();
     if (!r) return `<p class="m-empty">${Net.connected() ? 'Préparation du salon…' : 'Connexion au serveur…'}</p>
-      <button class="mbtn" data-act="m-go" data-arg="newgame">Retour</button>`;
+      <button class="mbtn" data-act="m-go" data-arg="online">Retour</button>`;
     if (r.status !== 'lobby') return `<p class="m-empty">La partie a commencé !</p>
       <button class="mbtn primary" data-act="m-close">▶ Aller à la partie</button>`;
     const host = r.hostId === u.id;
@@ -350,5 +384,5 @@ const Menu = (() => {
     if (screen !== 'home') { msg = null; go('home'); } else if (S && S.phase !== 'gameover') hide();
   });
 
-  return { open, hide, isOpen, refresh: () => isOpen() && draw(), actions };
+  return { open, hide, splash, isOpen, refresh: () => isOpen() && draw(), actions };
 })();

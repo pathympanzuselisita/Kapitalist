@@ -681,7 +681,7 @@ async function resetRenderer() {
   el.innerHTML = '';
   let use3D = SET.quality !== '2d';
   if (use3D) {
-    el.innerHTML = '<div class="loading3d">Chargement du plateau 3D…</div>';
+    el.innerHTML = '<div class="loading3d"><img src="img/logo.webp" alt=""><span>Chargement du plateau 3D…</span></div>';
     use3D = await loadThree();
     el.innerHTML = '';
     if (!use3D) toast('La 3D n\'a pas pu être chargée : affichage en 2D.');
@@ -697,7 +697,7 @@ async function resetRenderer() {
     toast('Le plateau 3D n\'est pas disponible sur cet appareil : affichage en 2D.');
   }
   $('#view-btns').hidden = !R.is3D;
-  if (R.setPaused) R.setPaused(Menu.isOpen());
+  if (R.setCinematic) R.setCinematic(document.body.classList.contains('in-menu'));
   if (S) R.sync();
 }
 
@@ -1134,4 +1134,4 @@ document.addEventListener('keydown', e => {
 Object.assign(ACTIONS, Menu.actions, Net.actions);
 updateSoundBtn();
 resetRenderer();
-initAccounts().then(() => { Net.connect(); Menu.open('home'); });
+initAccounts().then(() => { Net.connect(); Menu.splash(); });

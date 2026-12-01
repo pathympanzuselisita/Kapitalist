@@ -643,3 +643,111 @@ body.in-menu #app { visibility: hidden; }
 .lobby-code small { color: var(--leaf); }
 .lobby-code b { color: var(--neon); font-style: italic; }
 .m-badge { background: var(--red); color: #1a0505; }
+
+/* =====================================================================
+   MENU — façon Sniper Arena : écran titre, menu en colonne, panneaux biseautés,
+   plateau 3D filmé en fond
+   ===================================================================== */
+body.in-menu #app { visibility: visible; padding: 0; }
+body.in-menu #side, body.in-menu #board-tools, body.in-menu #view-btns, body.in-menu #fx-layer, body.in-menu #invites ~ #nothing { display: none !important; }
+body.in-menu #board-wrap { position: fixed; inset: 0; }
+body.in-menu #board { width: 100vw; height: 100vh; aspect-ratio: auto; min-width: 0; border: 0; border-radius: 0; box-shadow: none; }
+body.in-menu #board.board2d { visibility: hidden; }
+body.in-menu { overflow: hidden; }
+.loading3d { display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; }
+.loading3d img { width: 140px; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; transform: scale(.96); } }
+
+/* écran titre */
+#splash {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh;
+  background: radial-gradient(ellipse at center, #01090b55 20%, #01090bee 85%);
+  cursor: pointer; animation: fade .6s ease;
+}
+#splash[hidden] { display: none; }
+#splash::before, #splash::after { content: ''; position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, #00f17766, transparent); }
+#splash::before { top: 18vh; } #splash::after { bottom: 18vh; }
+.splash-logo { width: min(440px, 78vw); filter: drop-shadow(0 18px 40px #000) drop-shadow(0 0 30px #00f17722); animation: rise .9s cubic-bezier(.2, .8, .3, 1); }
+.splash-tag { color: var(--leaf); font-weight: 700; letter-spacing: .45em; text-transform: uppercase; font-size: 13px; margin-top: -1vh; }
+.splash-press { display: flex; align-items: center; gap: 18px; margin-top: 7vh; color: var(--cream); font-weight: 700; letter-spacing: .35em; text-transform: uppercase; font-size: 15px; animation: blink 2s ease-in-out infinite; }
+.splash-press i { width: 56px; height: 2px; background: var(--neon); box-shadow: 0 0 10px var(--neon); }
+.splash-hint { position: absolute; bottom: 24px; color: #5e7a6a; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; }
+@keyframes blink { 50% { opacity: .35; } }
+@keyframes rise { from { opacity: 0; transform: translateY(20px) scale(.96); } }
+@keyframes fade { from { opacity: 0; } }
+
+/* conteneur du menu : transparent pour laisser voir le plateau filmé */
+#menu {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: radial-gradient(ellipse at center, #01090b55 30%, #01090bdd 100%);
+  backdrop-filter: none; overflow: auto; animation: fade .25s ease;
+}
+#menu[hidden] { display: none; }
+#menu[data-screen=home] {
+  justify-content: flex-start; align-items: stretch; padding: 0;
+  background: linear-gradient(90deg, #01090bf2 0, #01090bb3 32%, transparent 62%), radial-gradient(ellipse at 70% 50%, transparent 40%, #01090b99 100%);
+}
+#menu[data-screen=home]::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--neon); box-shadow: 0 0 24px #00f177aa; }
+.menu-left { display: flex; flex-direction: column; justify-content: center; gap: 2vh; padding: 0 0 0 7vw; }
+.menu-logo { width: min(320px, 70vw); max-height: 34vh; object-fit: contain; object-position: left center; margin-left: -12px; filter: drop-shadow(0 10px 30px #000c); }
+.menu-tag { color: var(--leaf); font-weight: 700; letter-spacing: .4em; text-transform: uppercase; font-size: 12px; margin: -1.5vh 0 1vh; }
+.menu-nav { display: flex; flex-direction: column; gap: 4px; width: 360px; max-width: 86vw; }
+.menu-nav button {
+  text-align: left; background: none; border: 0; border-left: 3px solid transparent; font: inherit; font-size: 1.15rem; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; padding: 10px 18px; color: #c4d3ca; cursor: pointer; transition: .15s; display: flex; align-items: center; gap: 10px;
+}
+.menu-nav button:hover, .menu-nav button:focus-visible { color: #fff; border-left-color: var(--neon); background: linear-gradient(90deg, #00f17738, transparent); padding-left: 28px; outline: none; }
+.menu-nav button.big { font-size: 2rem; font-weight: 900; font-style: italic; color: var(--neon); letter-spacing: .06em; text-shadow: 0 0 22px #00f17755; }
+.menu-nav button.dim { color: #6f8a7c; font-size: .85rem; margin-top: 6px; }
+.user-chip {
+  position: absolute; right: 30px; top: 24px; display: flex; gap: 12px; align-items: center; text-align: left;
+  background: #0a1512e6; border: 1px solid var(--line); padding: 8px 18px 8px 8px; cursor: pointer; color: var(--cream); font: inherit;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.user-chip:hover { border-color: var(--neon); }
+.user-chip b { display: block; font-size: 16px; font-style: italic; }
+.user-chip small { color: var(--muted); font-size: 12px; }
+.user-chip .m-avatar { width: 42px; height: 42px; font-size: 22px; }
+.net-status { position: absolute; right: 30px; bottom: 20px; font-size: .75rem; color: var(--muted); letter-spacing: .14em; text-transform: uppercase; }
+.net-status.ok { color: var(--neon); }
+.net-status.off { color: #ffb35a; }
+
+/* panneaux des sous-menus */
+.mpanel {
+  width: min(470px, 100%); max-height: 100%; overflow: auto; color: var(--cream);
+  background: #0a1512eb; border: 1px solid var(--line); border-top: 2px solid var(--neon); padding: 26px 30px;
+  backdrop-filter: blur(10px); box-shadow: 0 20px 60px #000a;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  animation: rise .3s cubic-bezier(.2, .8, .3, 1);
+}
+.mpanel.wide { width: min(640px, 100%); }
+.mp-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.mp-head h2 { margin: 0; font-size: 26px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .06em; }
+.btn.ghost { background: transparent; color: var(--cream); border: 1px solid var(--line); text-transform: uppercase; letter-spacing: .12em; font-size: 12px; padding: 8px 14px; }
+.btn.ghost:hover { border-color: var(--neon); color: var(--neon); filter: none; }
+.auth-logo { display: block; width: min(230px, 60vw); margin: -6px auto 18px; }
+.auth-foot { text-align: center; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.mpanel .mbtn { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); border-radius: 0; text-transform: uppercase; letter-spacing: .1em; }
+.mpanel .m-tabs { border-radius: 0; }
+.mpanel .m-tabs button { border-radius: 0; text-transform: uppercase; letter-spacing: .1em; font-size: 13px; }
+.mpanel .m-tabs button.on { background: var(--neon); color: var(--bg); box-shadow: none; }
+.mpanel .m-form input:not([type=radio]) { border-radius: 0; }
+.mpanel h3 { color: var(--neon); }
+.modal-box { clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); border-radius: 0; border-top: 2px solid var(--neon); }
+
+@media (max-width: 760px) {
+  #menu[data-screen=home] { background: linear-gradient(180deg, #01090bcc, #01090bf2); }
+  .menu-left { padding: 90px 24px 60px; align-items: flex-start; justify-content: flex-start; }
+  .menu-logo { width: min(240px, 62vw); }
+  .menu-nav button.big { font-size: 1.6rem; }
+  .user-chip { right: 12px; top: 12px; }
+  .net-status { right: 12px; bottom: 10px; }
+  .mpanel { padding: 20px 18px; }
+}
+/* le fond noir du logo se fond dans le décor */
+.auth-logo, .menu-logo, .splash-logo, .loading3d img { mix-blend-mode: lighten; }
+@media (max-width: 760px) {
+  #menu[data-screen=home] { flex-direction: column; overflow: auto; }
+  #menu[data-screen=home] .net-status { position: static; padding: 0 24px 28px; }
+  .menu-left { padding-bottom: 20px; }
+}

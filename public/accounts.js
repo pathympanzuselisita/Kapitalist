@@ -210,12 +210,14 @@ const AccountsOnline = (() => {
     refresh: async () => { try { await api('GET', '/me'); } catch (e) { /* hors ligne : on garde le cache */ } return me; },
     signup: (pseudo, pw, avatar) => post('/signup', { pseudo, pw, avatar }).then(d => d.me),
     login: (pseudo, pw) => post('/login', { pseudo, pw }).then(d => d.me),
+    pguLogin: token => post('/pgu-login', { token }).then(d => d.me),
+    pguConfig: () => api('GET', '/pgu'),
     logout: async () => { try { await post('/logout'); } finally { me = null; } },
     updateProfile: o => api('PATCH', '/me', o).then(d => d.me),
     changePassword: (old, pw) => post('/me/password', { old, pw }),
     setPhoto: data => post('/me/photo', { data }).then(d => d.me),
     removePhoto: () => api('DELETE', '/me/photo').then(d => d.me),
-    deleteAccount: async pw => { const id = me && me.id; await api('DELETE', '/me', { pw }); me = null; return id; },
+    deleteAccount: async confirm => { const id = me && me.id; await api('DELETE', '/me', { confirm }); me = null; return id; },
     sendRequest: q => post('/friends/request', { q }).then(d => d.message),
     accept: id => post(`/friends/${fid(id)}/accept`),
     decline: id => post(`/friends/${fid(id)}/decline`),
@@ -230,7 +232,16 @@ let Accounts = AccountsLocal;
 async function initAccounts() {
   try {
     const r = await fetch('api/health', { cache: 'no-store' });
-    if (r.ok && (await r.json()).ok) { Accounts = AccountsOnline; await Accounts.refresh(); }
+    if (r.ok && (await r.json()).ok) {
+      Accounts = AccountsOnline;
+      // Arrivée depuis le launcher PGU avec un badge signé (#pgu=…) : connexion directe au profil
+      const m = /[#&]pgu=([A-Za-z0-9_\-.]+)/.exec(location.hash);
+      if (m) {
+        history.replaceState(null, '', location.pathname + location.search);
+        try { await Accounts.pguLogin(m[1]); } catch (e) { window.PGU_ERROR = e.message; }
+      }
+      await Accounts.refresh();
+    }
   } catch (e) { /* pas de serveur : mode local */ }
 }
 

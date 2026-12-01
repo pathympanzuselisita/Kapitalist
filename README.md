@@ -69,3 +69,15 @@ les comptes sont alors enregistrés dans le navigateur uniquement.
 | `public/board3d.js`  | Plateau 3D et monuments |
 | `public/board2d.js`  | Plateau 2D (mode léger) |
 | `public/style.css`   | Apparence |
+
+## Profil PGU (Pathy's Gaming Universe)
+
+En ligne, les comptes se créent sur le launcher **PGU** : un seul profil pour tous les jeux.
+Le launcher ouvre Kapitalist avec un badge signé (`#pgu=…`) ; le serveur le vérifie (`pgu.js`, clé publique
+du launcher sur `/api/public-key`) puis connecte le joueur à son compte Kapitalist, créé au premier passage
+avec le pseudo et la photo du profil PGU. Les amis, statistiques et parties restent propres à Kapitalist.
+
+- Variable d'environnement facultative : `PGU_URL` (adresse du launcher, par défaut `https://pgu-launcher.netlify.app`).
+- `/api/signup`, `/api/login`, le changement de pseudo et de mot de passe répondent maintenant « 410 ».
+- Supprimer son compte : confirmation en retapant son pseudo.
+- Sans serveur (mode local), les comptes dans le navigateur fonctionnent comme avant.

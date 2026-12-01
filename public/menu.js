@@ -116,6 +116,14 @@ const Menu = (() => {
     },
 
     auth() {
+      // En ligne : un seul profil pour tous les jeux, créé sur le launcher PGU
+      if (Accounts.mode === 'online') return `
+        <div class="m-form pgu-connect">
+          <button class="mbtn primary pgu-btn" type="button" data-act="m-pgu"><img src="img/pgu-logo.png" alt="">Se connecter avec PGU</button>
+          ${window.PGU_ERROR ? `<p class="m-msg err">${esc(window.PGU_ERROR)}</p>` : ''}
+        </div>
+        <p class="m-note">Un seul profil pour tous les jeux de <b>Pathy's Gaming Universe</b> : créez-le une fois, jouez partout.</p>
+        <div class="auth-foot"><button class="link" data-act="settings">Paramètres</button> · <button class="link" data-act="rules">Règles du jeu</button></div>`;
       const tabs = `<div class="m-tabs">
         <button class="${authTab === 'login' ? 'on' : ''}" data-act="m-tab" data-arg="login">Connexion</button>
         <button class="${authTab === 'signup' ? 'on' : ''}" data-act="m-tab" data-arg="signup">Créer un compte</button></div>`;
@@ -155,7 +163,7 @@ const Menu = (() => {
           <div><b>${pct(u.stats)} %</b><small>de victoires</small></div>
           <div><b>${fmt(u.stats.best || 0)}</b><small>record de fortune</small></div>
         </div>
-        <form data-form="profile" class="m-form">
+        ${Accounts.mode === 'online' ? `<p class="m-note">Pseudo et mot de passe : ceux de votre <b>profil PGU</b>, le même pour tous les jeux.</p>` : `        <form data-form="profile" class="m-form">
           <h3>Modifier mon profil</h3>
           <label>Pseudo<input name="pseudo" value="${esc(u.pseudo)}" maxlength="16" required></label>
           <button class="mbtn" type="submit">Enregistrer</button>
@@ -165,12 +173,14 @@ const Menu = (() => {
           <label>Ancien mot de passe<input name="old" type="password" autocomplete="current-password" required></label>
           <label>Nouveau mot de passe<input name="pw" type="password" autocomplete="new-password" required></label>
           <button class="mbtn" type="submit">Changer</button>
-        </form>
+        </form>`}
         <div class="m-row"><button class="mbtn" data-act="m-logout">🚪 Se déconnecter</button></div>
         <details class="m-danger"><summary>Supprimer mon compte</summary>
           <form data-form="delete" class="m-form">
             <p>Cette action est définitive : statistiques, amis et partie sauvegardée seront effacés.</p>
-            <label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label>
+            ${Accounts.mode === 'online'
+              ? `<label>Tapez votre pseudo pour confirmer<input name="confirm" autocomplete="off" required></label>`
+              : `<label>Mot de passe<input name="pw" type="password" autocomplete="current-password" required></label>`}
             <button class="mbtn danger" type="submit">Supprimer définitivement</button>
           </form></details>`;
     },
@@ -301,6 +311,11 @@ const Menu = (() => {
     menu: () => open('home'),
     'm-go': s => { msg = null; go(s); },
     'm-tab': t => { authTab = t; msg = null; draw(); },
+    'm-pgu': async () => { // vers le launcher PGU, qui renvoie ici avec un badge signé
+      let url = 'https://pgu-launcher.netlify.app';
+      try { url = (await Accounts.pguConfig()).url; } catch (e) { /* adresse par défaut */ }
+      location.href = `${url}/?connect=kapitalist`;
+    },
     'm-close': hide,
     'm-refresh': () => guard(async () => { await Accounts.refresh(); msg = null; }),
     'm-resume': () => { S = loadSaved(); if (!S) return; hide(); if (R) R.sync(); render(); },
@@ -358,7 +373,7 @@ const Menu = (() => {
     },
     async delete(f) {
       Net.leaveQuiet();
-      const id = await Accounts.deleteAccount(f.pw.value);
+      const id = await Accounts.deleteAccount(Accounts.mode === 'online' ? f.confirm.value : f.pw.value);
       Net.disconnect();
       try { localStorage.removeItem(`${SAVE_KEY}:${id}`); } catch (e) { /* ignoré */ }
       S = null; FX.length = 0; await resetRenderer();

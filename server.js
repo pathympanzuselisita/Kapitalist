@@ -9,6 +9,7 @@
    ===================================================================== */
 const path = require('path');
 const crypto = require('crypto');
+const pgu = require('./pgu');
 const express = require('express');
 const { Pool } = require('pg');
 
@@ -59,6 +60,9 @@ create index if not exists friendships_b on friendships(b);
 alter table users add column if not exists photo bytea;
 alter table users add column if not exists photo_type text;
 alter table users add column if not exists photo_v integer not null default 0;
+alter table users add column if not exists pgu_id text;
+alter table users add column if not exists pgu_av integer not null default 0;
+create unique index if not exists users_pgu on users(pgu_id);
 `;
 
 /* ------------------------------- outils ------------------------------- */
@@ -171,28 +175,41 @@ app.get('/api/me', route(async (req, res) => {
   res.json({ me: id ? await meOf(id) : null });
 }));
 
-app.post('/api/signup', route(async (req, res) => {
-  rateLimit(req, 'signup', 20, 60 * 60 * 1000);
-  const pseudo = validPseudo(req.body.pseudo), pw = validPw(req.body.pw);
-  const { rowCount } = await db.query('select 1 from users where pseudo_lower = $1', [norm(pseudo)]);
-  if (rowCount) fail(409, 'Ce pseudo est déjà pris.');
-  const id = randomId(), salt = crypto.randomBytes(16).toString('hex');
-  try {
-    await db.query(`insert into users (id, pseudo, pseudo_lower, pw_salt, pw_hash, avatar, code) values ($1,$2,$3,$4,$5,$6,$7)`,
-      [id, pseudo, norm(pseudo), salt, await hashPw(pw, salt), validAvatar(req.body.avatar), await newCode()]);
-  } catch (e) { if (e.code === '23505') fail(409, 'Ce pseudo est déjà pris.'); throw e; }
-  await startSession(res, id);
-  await sendMe(res, id);
-}));
-
-app.post('/api/login', route(async (req, res) => {
-  rateLimit(req, 'login');
-  const { rows: [u] } = await db.query('select * from users where pseudo_lower = $1', [norm(req.body.pseudo)]);
-  if (!u || typeof req.body.pw !== 'string' || !(await checkPw(req.body.pw, u))) fail(401, 'Pseudo ou mot de passe incorrect.');
+// Les comptes se créent et se connectent sur le launcher PGU (un seul profil pour tous les jeux)
+const PGU_ONLY = 'Les comptes se créent maintenant sur Pathy\'s Gaming Universe : utilisez « Se connecter avec PGU ».';
+app.post('/api/signup', route(async () => fail(410, PGU_ONLY)));
+app.post('/api/login', route(async () => fail(410, PGU_ONLY)));
+app.get('/api/pgu', (req, res) => res.json({ url: pgu.PGU_URL, game: pgu.GAME }));
+app.post('/api/pgu-login', route(async (req, res) => {
+  rateLimit(req, 'pgu', 30);
+  let c;
+  try { c = await pgu.verify(req.body.token); }
+  catch (e) { console.error('PGU :', e.message); fail(503, 'Le service PGU ne répond pas, réessayez dans un instant.'); }
+  if (!c) fail(401, 'Lien de connexion PGU invalide ou expiré : relancez le jeu depuis le launcher.');
+  let { rows: [u] } = await db.query('select id, pgu_av from users where pgu_id = $1', [c.sub]);
+  if (!u) {
+    // Compte créé au premier passage, avec le pseudo du profil PGU (Pathy -> Pathy2 s'il est déjà pris ici)
+    const base = PSEUDO_RE.test(c.name) ? c.name : 'Joueur';
+    for (let i = 1; !u; i++) {
+      const n = i === 1 ? '' : String(i), pseudo = base.slice(0, 16 - n.length) + n, id = randomId(), salt = crypto.randomBytes(16).toString('hex');
+      try {
+        await db.query(`insert into users (id, pseudo, pseudo_lower, pw_salt, pw_hash, code, pgu_id) values ($1,$2,$3,$4,$5,$6,$7)`,
+          [id, pseudo, norm(pseudo), salt, await hashPw(crypto.randomBytes(24).toString('hex'), salt), await newCode(), c.sub]);
+        u = { id, pgu_av: 0 };
+      } catch (e) {
+        if (e.code !== '23505') throw e;
+        ({ rows: [u] } = await db.query('select id, pgu_av from users where pgu_id = $1', [c.sub])); // créé entre-temps ?
+        if (i > 50) throw e;
+      }
+    }
+  }
+  if (c.av && c.av !== u.pgu_av) { // photo du profil PGU, recopiée quand elle change
+    const a = await pgu.fetchAvatar(c.avatar).catch(() => null);
+    if (a) await db.query('update users set photo = $1, photo_type = $2, photo_v = photo_v + 1, pgu_av = $3 where id = $4', [a.buf, a.type, c.av, u.id]);
+  }
   await startSession(res, u.id);
   await sendMe(res, u.id);
 }));
-
 app.post('/api/logout', route(async (req, res) => {
   const token = readCookie(req);
   if (token) await db.query('delete from sessions where token_hash = $1', [sha(token)]);
@@ -203,6 +220,7 @@ app.post('/api/logout', route(async (req, res) => {
 app.patch('/api/me', route(async (req, res) => {
   const id = await auth(req);
   if (req.body.pseudo !== undefined) {
+    fail(410, 'Le pseudo est celui de votre profil PGU.');
     const pseudo = validPseudo(req.body.pseudo);
     const { rowCount } = await db.query('select 1 from users where pseudo_lower = $1 and id <> $2', [norm(pseudo), id]);
     if (rowCount) fail(409, 'Ce pseudo est déjà pris.');
@@ -245,6 +263,7 @@ app.get('/api/photo/:id', route(async (req, res) => {
 }));
 
 app.post('/api/me/password', route(async (req, res) => {
+  fail(410, 'Le mot de passe est celui de votre profil PGU.');
   const id = await auth(req);
   rateLimit(req, 'password');
   const { rows: [u] } = await db.query('select * from users where id = $1', [id]);
@@ -260,7 +279,8 @@ app.delete('/api/me', route(async (req, res) => {
   const id = await auth(req);
   rateLimit(req, 'delete');
   const { rows: [u] } = await db.query('select * from users where id = $1', [id]);
-  if (typeof req.body.pw !== 'string' || !(await checkPw(req.body.pw, u))) fail(403, 'Mot de passe incorrect.');
+  // Compte relié à PGU (sans mot de passe propre au jeu) : confirmation en retapant son pseudo
+  if (norm(req.body.confirm) !== u.pseudo_lower) fail(403, 'Tapez votre pseudo exactement pour confirmer.');
   await db.query('delete from users where id = $1', [id]); // sessions et amitiés supprimées en cascade
   setCookie(res, '', 0);
   res.json({ me: null });

@@ -221,7 +221,7 @@ function drawCard(type, p) {
   const card = (type === 'chance' ? CHANCE : CHEST)[idx];
   if (card.keep) p.jailCards.push({ type, idx }); else deck.push(idx);
   S.card = { type, text: card.t };
-  fx({ t: 'card', type, text: card.t, bot: p.bot });
+  fx({ t: 'card', type, text: card.t, pid: p.id });
   log(`${type === 'chance' ? '🍀 Coup de bol' : '📦 Caisse du 95'} — ${p.name} : « ${card.t} »`);
   card.f(p);
 }
@@ -459,6 +459,7 @@ function humanBankrupt() {
 function recordStats() {
   if (S.recorded) return;
   S.recorded = true;
+  if (Net.active) { const w = S.players[S.winner]; Net.endGame(w && w.accountId, w ? w.money : 0); return; }
   const res = S.players.filter(p => p.accountId).map(p => ({ accountId: p.accountId, won: p.id === S.winner, money: p.id === S.winner ? p.money : 0 }));
   if (res.length) Accounts.recordGame(res).catch(e => console.warn('Statistiques non enregistrées :', e));
 }
@@ -470,7 +471,7 @@ const tradables = pid => ownedBy(pid).filter(i => SPACES[i].type !== 'prop' || G
 function openTrade(partnerId) {
   const p = cur();
   const others = alive().filter(o => o !== p);
-  if (!others.length || p.bot) return;
+  if (!others.length || !localHuman(p)) return;
   const b = partnerId !== undefined ? +partnerId : (trade && trade.a === p.id && others.some(o => o.id === trade.b) ? trade.b : others[0].id);
   trade = { a: p.id, b };
   const A = p, B = S.players[b];
@@ -492,15 +493,27 @@ function openTrade(partnerId) {
 
 function proposeTrade() {
   const A = S.players[trade.a], B = S.players[trade.b];
-  const offer = {
+  const offer = readOffer();
+  if (!offer.giveA.length && !offer.giveB.length && !offer.ma && !offer.mb) return alert('L\'échange est vide.');
+  if (offer.ma > A.money) return alert(`${A.name} n'a pas assez d'argent.`);
+  if (offer.mb > B.money) return alert(`${B.name} n'a pas assez d'argent.`);
+  if (Net.active) { // en ligne : l'hôte vérifie, l'autre joueur répond sur son appareil
+    Net.act('propose', { b: trade.b, offer });
+    openModal(`<h2>🤝 Proposition envoyée</h2>${describeOffer(A, B, offer)}<p class="muted">${B.bot ? 'L\'ordinateur répond tout de suite.' : `En attente de la réponse de ${esc(B.name)}…`}</p>
+      <div class="row end"><button class="btn" data-act="close">OK</button></div>`);
+    return;
+  }
+  localTrade(A, B, offer);
+}
+function readOffer() {
+  return {
     giveA: [...document.querySelectorAll('.tr-a:checked')].map(x => +x.value),
     giveB: [...document.querySelectorAll('.tr-b:checked')].map(x => +x.value),
     ma: Math.max(0, Math.floor(+$('#tr-ma').value || 0)),
     mb: Math.max(0, Math.floor(+$('#tr-mb').value || 0)),
   };
-  if (!offer.giveA.length && !offer.giveB.length && !offer.ma && !offer.mb) return alert('L\'échange est vide.');
-  if (offer.ma > A.money) return alert(`${A.name} n'a pas assez d'argent.`);
-  if (offer.mb > B.money) return alert(`${B.name} n'a pas assez d'argent.`);
+}
+function localTrade(A, B, offer) {
   trade.offer = offer;
   const summary = describeOffer(A, B, offer);
   if (B.bot) {
@@ -599,6 +612,8 @@ function botManage(p) {
 
 // Joueur qui doit agir maintenant (l'enchérisseur pendant une enchère)
 const actor = () => S.phase === 'auction' && S.auction ? auctionBidder() : cur();
+// joueur contrôlé depuis cet appareil (en ligne : mon compte ; sinon : tout humain)
+const localHuman = p => !!p && !p.bot && !p.bankrupt && (!Net.active || p.accountId === Accounts.currentId());
 
 function botStep() {
   if (!S || S.phase === 'gameover' || busy) return;
@@ -634,7 +649,8 @@ function botStep() {
 
 let botTimer = null;
 function scheduleBot() {
-  if (botTimer || !S || busy || S.phase === 'gameover' || Menu.isOpen() || !actor().bot) return;
+  if (Net.active && !Net.isHost()) return; // seul l'hôte fait jouer les ordinateurs
+  if (botTimer || !S || busy || S.phase === 'gameover' || (!Net.active && Menu.isOpen()) || !actor().bot) return;
   botTimer = setTimeout(() => { botTimer = null; botStep(); }, botDelay());
 }
 
@@ -686,6 +702,7 @@ async function resetRenderer() {
 function render() {
   if (!S) return;
   if (busy) return;
+  if (Net.active && Net.isHost()) Net.pushState(FX.slice());
   if (FX.length && SET.anim && R) { playFX(); return; }
   FX.length = 0;
   fullRender();
@@ -693,7 +710,10 @@ function render() {
 
 function fullRender() {
   if (R) R.sync();
-  renderPlayers(); renderControls(); renderLog(); save(); scheduleBot();
+  renderPlayers(); renderControls(); renderLog();
+  if (!Net.active || Net.isHost()) save();
+  scheduleBot();
+  if (Net.active) { Net.showPrivate(); Net.notifyTurn(); if (Net.isHost()) Net.drainHost(); else Net.pump(); }
 }
 
 async function playFX() {
@@ -705,7 +725,7 @@ async function playFX() {
       if (e.t === 'dice') await showDice(e.d);
       else if (e.t === 'walk') await R.walk(e.pid, e.path);
       else if (e.t === 'jump') await R.jump(e.pid, e.to);
-      else if (e.t === 'card') await showCard(e.type, e.text, e.bot);
+      else if (e.t === 'card') await showCard(e.type, e.text, !localHuman(S.players[e.pid]));
       else if (e.t === 'money') floatMoney(e.pid, e.amount);
     }
   } catch (err) { console.error(err); FX.length = 0; }
@@ -789,7 +809,7 @@ function renderPlayers() {
     <div class="pl ${p.id === S.turn && S.phase !== 'gameover' ? 'active' : ''} ${p.bankrupt ? 'out' : ''} ${S.winner === p.id ? 'winner' : ''}" style="--c:${p.color}">
       <div class="pl-head">
         <span class="tok">${p.token}</span>
-        <b class="pl-name">${esc(p.name)}</b>${p.bot ? '<span class="tag">🤖 ordi</span>' : ''}
+        <b class="pl-name">${esc(p.name)}</b>${p.bot ? '<span class="tag">🤖 ordi</span>' : ''}${netTags(p)}
         <span class="money ${p.money < 0 ? 'neg' : ''}">${p.bankrupt ? 'faillite' : fmt(p.money)}</span>
       </div>
       <div class="pl-props">
@@ -800,6 +820,13 @@ function renderPlayers() {
     </div>`).join('');
 }
 
+function netTags(p) {
+  if (!Net.active || p.bot) return '';
+  if (p.accountId === Accounts.currentId()) return '<span class="tag you">vous</span>';
+  const m = Net.room && Net.room.members.find(x => x.id === p.accountId);
+  return m && !m.online ? '<span class="tag off">📴 hors ligne</span>' : '';
+}
+
 function renderAuction(el) {
   const A = S.auction, sp = SPACES[A.i], b = auctionBidder();
   const leader = A.leader >= 0 ? S.players[A.leader] : null;
@@ -808,7 +835,7 @@ function renderAuction(el) {
       <div><small>🔨 Enchères</small><b>${esc(sp.name)}</b><small>Prix affiché ${fmt(sp.price)}</small></div></div>
     <div class="auction-bid">${A.bid ? fmt(A.bid) : '—'}<small>${leader ? `par ${leader.token} ${esc(leader.name)}` : 'aucune offre'}</small></div>
     <div class="auction-who">Encore en lice : ${A.active.map(id => `<span style="color:${S.players[id].color}">${S.players[id].token}</span>`).join(' ')}</div>`;
-  if (b.bot) h += `<p class="muted">${b.token} ${esc(b.name)} réfléchit…</p>`;
+  if (!localHuman(b)) h += `<p class="muted">${b.token} ${esc(b.name)} ${b.bot ? 'réfléchit' : 'enchérit'}…</p>`;
   else {
     const m = minBid();
     const opts = [m, m + 40, m + 90, Math.max(m, Math.round(sp.price / 10) * 10)].filter((v, k, a) => a.indexOf(v) === k).sort((x, y) => x - y);
@@ -839,7 +866,7 @@ function renderControls() {
   let h = `<div class="turn-title" style="--c:${p.color}"><span class="tok">${p.token}</span> Au tour de <b>${esc(p.name)}</b>
     ${S.dice[0] ? `<span class="last-dice">${miniDie(S.dice[0])}${miniDie(S.dice[1])}</span>` : ''}</div>`;
   if (S.card) h += `<div class="last-card ${S.card.type}">${S.card.type === 'chance' ? '🍀' : '📦'} ${esc(S.card.text)}</div>`;
-  if (p.bot) { el.innerHTML = h + `<p class="muted">L'ordinateur joue…</p>`; return; }
+  if (!localHuman(p)) { el.innerHTML = h + `<p class="muted">${p.bot ? 'L\'ordinateur joue…' : `En attente de ${p.token} ${esc(p.name)}…`}</p>`; return; }
   const B = [];
   if (p.money < 0) {
     h += `<p class="warn">⚠️ Vous devez ${fmt(-p.money)}. Vendez des maisons ou hypothéquez (cliquez sur vos propriétés), sinon déclarez faillite.</p>`;
@@ -913,8 +940,8 @@ function showDeed(i) {
     : 'Pas encore de propriétaire.';
 
   let actions = '';
-  const me = cur();
-  if (owner && owner === me && !me.bot && S.phase !== 'gameover' && S.phase !== 'auction' && !busy) {
+  const me = owner;
+  if (owner && localHuman(owner) && S.phase !== 'gameover' && S.phase !== 'auction' && !busy) {
     const a = [];
     if (sp.type === 'prop') {
       a.push(`<button class="btn ok sm" data-act="build" data-arg="${i}" ${canBuild(me.id, i) ? '' : 'disabled'}>Construire (${fmt(houseCost(i))})</button>`);
@@ -1010,13 +1037,13 @@ const ACTIONS = {
   fold: auctionFold,
   trade: () => openTrade(),
   propose: proposeTrade,
-  tacc: () => { execTrade(); closeModal(); render(); },
-  trej: () => { log(`${S.players[trade.b].name} refuse l'échange.`); closeModal(); render(); },
+  tacc: () => { closeModal(); if (Net.active) return Net.act('respond', true); execTrade(); render(); },
+  trej: () => { closeModal(); if (Net.active) return Net.act('respond', false); log(`${S.players[trade.b].name} refuse l'échange.`); render(); },
   deed: i => showDeed(+i),
-  build: i => { build(cur().id, +i); render(); showDeed(+i); },
-  sell: i => { sellHouse(cur().id, +i); render(); showDeed(+i); },
-  mortgage: i => { mortgage(cur().id, +i); render(); showDeed(+i); },
-  unmortgage: i => { unmortgage(cur().id, +i); render(); showDeed(+i); },
+  build: i => propertyOp('build', build, +i),
+  sell: i => propertyOp('sell', sellHouse, +i),
+  mortgage: i => propertyOp('mortgage', mortgage, +i),
+  unmortgage: i => propertyOp('unmortgage', unmortgage, +i),
   rules: showRules,
   settings: showSettings,
   savesettings: applySettings,
@@ -1026,13 +1053,32 @@ const ACTIONS = {
   topview: () => R && R.topView && R.topView(),
 };
 
+function propertyOp(name, fn, i) {
+  const owner = S.players[S.props[i].owner];
+  if (!localHuman(owner)) return;
+  if (Net.active && !Net.isHost()) { Net.act(name, i); closeModal(); return; }
+  if (Net.active) Net.act(name, i); else { fn(owner.id, i); render(); }
+  showDeed(i);
+}
+
+// En ligne, les actions de jeu passent par l'hôte
+const NET_SIMPLE = ['roll', 'buy', 'pass', 'end', 'payjail', 'card', 'fold'];
+function netRoute(act, arg) {
+  if (NET_SIMPLE.includes(act)) { Net.act(act); return true; }
+  if (act === 'bid') { Net.act('bid', +arg); return true; }
+  if (act === 'bidcustom') { Net.act('bid', +$('#bid-custom').value); return true; }
+  if (act === 'bankrupt') { if (confirm('Déclarer faillite ? Vous serez éliminé(e) de la partie.')) Net.act('bankrupt'); return true; }
+  return false;
+}
+
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (b) {
     if (b.disabled) return;
     const act = b.dataset.act;
-    if (TURN_ACTS.includes(act) && (!S || busy || cur().bot || S.phase === 'auction')) return;
-    if (AUCTION_ACTS.includes(act) && (!S || busy || S.phase !== 'auction' || auctionBidder().bot)) return;
+    if (TURN_ACTS.includes(act) && (!S || busy || !localHuman(cur()) || S.phase === 'auction')) return;
+    if (AUCTION_ACTS.includes(act) && (!S || busy || S.phase !== 'auction' || !localHuman(auctionBidder()))) return;
+    if (Net.active && netRoute(act, b.dataset.arg)) return;
     ACTIONS[act]?.(b.dataset.arg);
     return;
   }
@@ -1043,10 +1089,10 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (e.target.id === 'tr-partner') openTrade(e.target.value); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#modal').dataset.locked) closeModal();
-  if (e.key === 'Enter' && e.target.id === 'bid-custom') ACTIONS.bidcustom();
+  if (e.key === 'Enter' && e.target.id === 'bid-custom' && S && S.phase === 'auction' && localHuman(auctionBidder())) { if (!(Net.active && netRoute('bidcustom'))) ACTIONS.bidcustom(); }
 });
 
 /* =============================== DÉMARRAGE =============================== */
-Object.assign(ACTIONS, Menu.actions);
+Object.assign(ACTIONS, Menu.actions, Net.actions);
 resetRenderer();
-initAccounts().then(() => Menu.open('home'));
+initAccounts().then(() => { Net.connect(); Menu.open('home'); });

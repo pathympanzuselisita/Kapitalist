@@ -91,9 +91,10 @@ async function newCode() {
   }
 }
 
+let presence = () => false; // remplacé par le module en ligne
 const pub = u => ({
   id: u.id, pseudo: u.pseudo, avatar: u.avatar, code: u.code, created: new Date(u.created_at).getTime(),
-  stats: { played: u.played, wins: u.wins, best: u.best },
+  stats: { played: u.played, wins: u.wins, best: u.best }, online: presence(u.id),
 });
 async function meOf(userId) {
   const { rows: [u] } = await db.query('select * from users where id = $1', [userId]);
@@ -290,5 +291,9 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Route inconnue.' })
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: PROD ? '1h' : 0 }));
 
 db.query(SCHEMA)
-  .then(() => app.listen(PORT, () => console.log(`Kapitalist en ligne sur le port ${PORT}`)))
+  .then(() => {
+    const server = app.listen(PORT, () => console.log(`Kapitalist en ligne sur le port ${PORT}`));
+    const online = require('./online')({ server, db, sessionUser, meOf, TOKENS, PROD });
+    presence = online.isOnline;
+  })
   .catch(e => { console.error('Impossible de préparer la base de données :', e.message); process.exit(1); });

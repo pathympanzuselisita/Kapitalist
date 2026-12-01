@@ -6,7 +6,7 @@
 const Menu = (() => {
   let el = null, panel = null;
   let screen = 'home', msg = null, authTab = 'login', ngRows = [];
-  const AUTH_SCREENS = ['newgame', 'profile', 'friends'];
+  const AUTH_SCREENS = ['newgame', 'profile', 'friends', 'lobby'];
 
   const isOpen = () => !!el && !el.hidden;
   const setMsg = (text, type = 'err') => { msg = { text, type }; };
@@ -40,7 +40,7 @@ const Menu = (() => {
     if (!panel) return;
     if (AUTH_SCREENS.includes(screen) && !Accounts.current()) screen = 'auth';
     const back = screen !== 'home' ? `<button class="m-back" data-act="m-go" data-arg="home" aria-label="Retour">←</button>` : '';
-    const title = { home: '', auth: 'Compte', profile: 'Mon profil', friends: 'Mes amis', newgame: 'Nouvelle partie' }[screen];
+    const title = { home: '', auth: 'Compte', profile: 'Mon profil', friends: 'Mes amis', newgame: 'Nouvelle partie', lobby: 'Salon en ligne' }[screen];
     panel.innerHTML = `
       <div class="m-head">${back}
         <div class="m-logo"><small>Édition Val-d'Oise</small><b>KAPITALIST</b></div>
@@ -65,6 +65,7 @@ const Menu = (() => {
           : `<p class="m-intro">Bienvenue dans le jeu de l'immobilier du Val-d'Oise ! Créez un compte pour jouer.</p>`}
         <nav class="m-nav">
           ${inGame ? `<button class="mbtn primary" data-act="m-close">▶ Retour à la partie</button>` : ''}
+          ${Net.room && Net.room.status === 'lobby' ? `<button class="mbtn primary" data-act="m-go" data-arg="lobby">▶ Retour au salon ${Net.room.code}</button>` : ''}
           ${saved && saved.phase !== 'gameover' && !inGame ? `<button class="mbtn primary" data-act="m-resume">▶ Reprendre la partie</button>` : ''}
           ${u ? '' : `<button class="mbtn primary" data-act="m-go" data-arg="auth">🔐 Se connecter / Créer un compte</button>`}
           <button class="mbtn ${inGame || saved ? '' : u ? 'primary' : ''}" data-act="m-go" data-arg="newgame">🎲 Nouvelle partie ${lock}</button>
@@ -132,7 +133,7 @@ const Menu = (() => {
 
     friends() {
       const u = Accounts.current();
-      const person = (f, actions) => `<li class="m-friend">${avatarHtml(f.avatar)}<div><b>${esc(f.pseudo)}</b>
+      const person = (f, actions) => `<li class="m-friend">${avatarHtml(f.avatar)}<div><b>${esc(f.pseudo)}${f.online ? ' <span class="m-online-dot" title="En ligne"></span>' : ''}</b>
         <small>${f.stats.wins} victoire${f.stats.wins > 1 ? 's' : ''} · ${f.stats.played} partie${f.stats.played > 1 ? 's' : ''}</small></div>
         <span class="m-actions">${actions}</span></li>`;
       return `
@@ -163,7 +164,18 @@ const Menu = (() => {
           ${r.kind === 'me' ? '<span></span>' : `<button class="btn alt sm" data-act="m-ngdel" data-arg="${k}" aria-label="Retirer">✕</button>`}
         </div>`).join('');
       const full = ngRows.length >= 6;
-      return `
+      const online = Accounts.mode === 'online' ? `
+        <section class="m-card">
+          <h3>🌐 En ligne avec des amis</h3>
+          <p class="m-note">Chacun joue depuis son téléphone ou son ordinateur.</p>
+          <button class="mbtn primary" data-act="net-create">Créer un salon</button>
+          <form data-form="joinroom" class="m-form m-inline">
+            <label>Rejoindre avec un code<input name="code" maxlength="5" placeholder="ABCDE" autocomplete="off" style="text-transform:uppercase"></label>
+            <button class="mbtn" type="submit">Rejoindre</button>
+          </form>
+        </section>
+        <h3>📺 Sur cet écran</h3>` : '';
+      return `${online}
         <p class="m-note">De 2 à 6 joueurs sur le même écran. Les parties comptent dans les statistiques des comptes.</p>
         <div class="ng-rows">${rows}</div>
         <div class="m-row wrap">
@@ -174,6 +186,45 @@ const Menu = (() => {
         </div>
         <button class="mbtn primary" data-act="m-start" ${ngRows.length < 2 ? 'disabled' : ''}>🎲 Lancer la partie</button>`;
     },
+  };
+
+  SCREENS.lobby = () => {
+    const r = Net.room, u = Accounts.current();
+    if (!r) return `<p class="m-empty">${Net.connected() ? 'Préparation du salon…' : 'Connexion au serveur…'}</p>
+      <button class="mbtn" data-act="m-go" data-arg="newgame">Retour</button>`;
+    if (r.status !== 'lobby') return `<p class="m-empty">La partie a commencé !</p>
+      <button class="mbtn primary" data-act="m-close">▶ Aller à la partie</button>`;
+    const host = r.hostId === u.id;
+    const total = r.members.length + r.bots;
+    const others = r.members.filter(m => m.id !== u.id).map(m => m.token);
+    const me = r.members.find(m => m.id === u.id) || {};
+    const inRoom = r.members.map(m => m.id);
+    const friends = u.friends.filter(f => !inRoom.includes(f.id));
+    return `
+      <div class="lobby-code"><small>Code du salon</small><b>${r.code}</b>
+        <button class="link" data-act="m-copy" data-arg="${r.code}">Copier</button></div>
+      <h3>Joueurs (${total}/6)</h3>
+      <ul class="m-list">${r.members.map(m => `<li class="m-friend">
+          <span class="m-avatar">${m.token}</span>
+          <div><b>${esc(m.pseudo)} ${m.online ? '<span class="m-online-dot" title="En ligne"></span>' : '<small>(hors ligne)</small>'}</b>
+            <small>${m.id === r.hostId ? '👑 Hôte' : 'Invité(e)'}${m.id === u.id ? ' · vous' : ''}</small></div>
+          <span class="m-actions">${host && m.id !== u.id ? `<button class="btn alt sm" data-act="net-kick" data-arg="${m.id}">Retirer</button>` : ''}</span></li>`).join('')}
+        ${r.bots ? `<li class="m-friend"><span class="m-avatar">🤖</span><div><b>${r.bots} ordinateur${r.bots > 1 ? 's' : ''}</b><small>Joués par l'hôte</small></div></li>` : ''}
+      </ul>
+      ${host ? `<div class="m-row"><span>Ordinateurs :</span>
+          <button class="btn alt sm" data-act="net-bots" data-arg="${r.bots - 1}" ${r.bots <= 0 ? 'disabled' : ''}>−</button>
+          <b>${r.bots}</b>
+          <button class="btn alt sm" data-act="net-bots" data-arg="${r.bots + 1}" ${total >= 6 ? 'disabled' : ''}>+</button></div>` : ''}
+      <h3>Mon pion</h3>
+      <div class="m-avatars">${TOKENS.map(t => `<label><input type="radio" name="room-token" data-act="net-token" data-arg="${t}" ${t === me.token ? 'checked' : ''} ${others.includes(t) ? 'disabled' : ''}><span class="${others.includes(t) ? 'taken' : ''}">${t}</span></label>`).join('')}</div>
+      ${r.status === 'lobby' ? `<h3>Inviter des amis</h3>
+        ${friends.length ? `<ul class="m-list">${friends.map(f => `<li class="m-friend">${avatarHtml(f.avatar)}
+            <div><b>${esc(f.pseudo)} ${f.online ? '<span class="m-online-dot"></span>' : ''}</b><small>${f.online ? 'En ligne' : 'Hors ligne : envoyez-lui le code'}</small></div>
+            <span class="m-actions"><button class="btn ok sm" data-act="net-invite" data-arg="${f.id}" ${f.online ? '' : 'disabled'}>Inviter</button></span></li>`).join('')}</ul>`
+          : `<p class="m-empty">Ajoutez des amis pour les inviter, ou partagez le code du salon.</p>`}` : ''}
+      ${host ? `<button class="mbtn primary" data-act="net-start" ${total < 2 ? 'disabled' : ''}>🎲 Lancer la partie</button>`
+        : '<p class="m-wait">⏳ En attente du lancement par l\'hôte…</p>'}
+      <div class="m-row"><button class="mbtn" data-act="net-leave">🚪 Quitter le salon</button></div>`;
   };
 
   function avatarPicker(sel) {
@@ -202,6 +253,7 @@ const Menu = (() => {
   }
   function afterLogin() {
     S = null; FX.length = 0;
+    Net.connect();
     resetRenderer();
     msg = null; screen = 'home';
   }
@@ -215,7 +267,9 @@ const Menu = (() => {
     'm-resume': () => { S = loadSaved(); if (!S) return; hide(); if (R) R.sync(); render(); },
     'm-copy': code => { navigator.clipboard?.writeText(code).then(() => { setMsg('Code ami copié !', 'ok'); draw(); }, () => {}); },
     'm-logout': () => guard(async () => {
-      if (S) save();
+      if (S && !Net.active) save();
+      Net.leaveQuiet();
+      Net.disconnect();
       await Accounts.logout();
       S = null; FX.length = 0; await resetRenderer();
       screen = 'home'; setMsg('Vous êtes déconnecté(e).', 'ok');
@@ -237,6 +291,7 @@ const Menu = (() => {
       readNg();
       if (new Set(ngRows.map(r => r.token)).size !== ngRows.length) { setMsg('Chaque joueur doit avoir un pion différent.'); return draw(); }
       if (S && S.phase !== 'gameover' && !confirm('Abandonner la partie en cours ?')) return;
+      Net.leaveQuiet();
       hide();
       newGame(ngRows.map(r => ({ name: r.name, token: r.token, bot: r.kind === 'bot', accountId: r.accountId || null })));
     },
@@ -262,10 +317,17 @@ const Menu = (() => {
       setMsg('Mot de passe modifié.', 'ok');
     },
     async delete(f) {
+      Net.leaveQuiet();
       const id = await Accounts.deleteAccount(f.pw.value);
+      Net.disconnect();
       try { localStorage.removeItem(`${SAVE_KEY}:${id}`); } catch (e) { /* ignoré */ }
       S = null; FX.length = 0; await resetRenderer();
       screen = 'home'; setMsg('Votre compte a été supprimé.', 'ok');
+    },
+    async joinroom(f) {
+      const code = f.code.value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{5}$/.test(code)) throw new Error('Le code d\'un salon fait 5 caractères.');
+      Net.actions['net-join'](code);
     },
     async addfriend(f) {
       setMsg(await Accounts.sendRequest(f.q.value), 'ok');

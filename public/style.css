@@ -462,3 +462,25 @@ body {
   .m-inline { flex-direction: column; align-items: stretch; }
 }
 .m-nav .mbtn:not(.primary) { justify-content: flex-start; }
+
+/* ---------------- Jeu en ligne ---------------- */
+.m-card { background: #f3f6fb; border: 2px solid #dde5f5; border-radius: 14px; padding: 12px 14px 4px; margin-bottom: 14px; }
+.m-card h3 { margin-top: 0; }
+.m-card .m-form { margin: 12px 0 8px; }
+.m-online-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 2px #2ecc7133; vertical-align: middle; }
+.m-wait { text-align: center; color: var(--muted); font-weight: 600; padding: 10px; background: #f6f8fb; border-radius: 10px; }
+.lobby-code { display: flex; flex-direction: column; align-items: center; background: #fff8d6; border: 2px dashed #e5c200; border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+.lobby-code small { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #7a6a00; }
+.lobby-code b { font-size: 34px; letter-spacing: .25em; color: #10265e; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.m-avatars span.taken { opacity: .3; cursor: not-allowed; }
+.tag.you { background: #ffd500; color: #10265e; font-weight: 700; }
+.tag.off { background: #fdecea; color: var(--red); }
+#chat ul { list-style: none; margin: 0 0 8px; padding: 0; max-height: 150px; overflow: auto; font-size: 13px; }
+#chat li { padding: 3px 0; }
+#chat.ping { box-shadow: 0 0 0 3px #ffd500, 0 4px 16px #0004; }
+.chat-row { display: flex; gap: 6px; }
+.chat-row input { flex: 1; min-width: 0; font: inherit; padding: 7px 10px; border: 1px solid #ccd; border-radius: 8px; }
+#invites { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 150; display: flex; flex-direction: column; gap: 8px; width: min(440px, calc(100vw - 24px)); }
+.invite { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: 0 10px 30px #0007; border-left: 5px solid var(--green); animation: pop .25s ease-out; }
+.invite div { flex: 1; display: flex; flex-direction: column; font-size: 14px; }
+.invite small { color: var(--muted); }

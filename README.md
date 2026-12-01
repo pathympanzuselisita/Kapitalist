@@ -10,6 +10,10 @@ Les propriétés les plus chères sont **La Collégiale** (350 €) et **Poinca*
 - **Profil** : pseudo, pion préféré, code ami, statistiques (parties, victoires, record de fortune), mot de passe, suppression du compte.
 - **Amis** : ajout par pseudo ou code ami (`KAP-XXXX`), demandes reçues / envoyées, acceptation, retrait.
   Les amis peuvent être ajoutés comme joueurs dans une nouvelle partie (sur le même écran).
+- **Jeu en ligne avec ses amis** : l'hôte crée un salon, invite ses amis connectés (ou partage le code à 5 lettres),
+  ajoute des ordinateurs s'il veut, et chacun joue depuis son téléphone ou son ordinateur. Discussion intégrée,
+  joueurs « en ligne / hors ligne », reprise automatique après une déconnexion. Si un joueur quitte la partie,
+  un ordinateur prend sa place.
 - Plateau 3D de 44 cases : 25 villes du 95, 4 gares, 2 services publics, un **monument en 3D** par ville.
 - Animations (dés, pions, cartes), **enchères**, échanges, maisons, hôtels, hypothèques, prison, faillite.
 - **Paramètres** : qualité graphique Élevée / Moyenne / Basse / Plateau 2D, animations, vitesse des ordinateurs.
@@ -54,6 +58,8 @@ les comptes sont alors enregistrés dans le navigateur uniquement.
 | `render.yaml`        | Configuration d'hébergement Render |
 | `public/config.js`   | Villes, prix, loyers, couleurs, lieux emblématiques |
 | `public/game.js`     | Règles, cartes, enchères, ordinateurs, interface de jeu |
+| `online.js`          | Salons en ligne, invitations, relais de la partie (WebSocket) |
+| `public/net.js`      | Partie en ligne côté navigateur |
 | `public/menu.js`     | Menu principal, connexion, profil, amis, nouvelle partie |
 | `public/accounts.js` | Comptes : version en ligne (serveur) ou locale (navigateur) |
 | `public/board3d.js`  | Plateau 3D et monuments |

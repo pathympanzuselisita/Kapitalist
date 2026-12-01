@@ -98,7 +98,7 @@ function newGame(cfg) {
   S = {
     v: 2,
     players: cfg.map((c, k) => ({
-      id: k, name: c.name, token: c.token, color: PCOLORS[k], bot: c.bot, accountId: c.accountId || null,
+      id: k, name: c.name, token: c.token, color: PCOLORS[k], bot: c.bot, accountId: c.accountId || null, photo: c.photo || null,
       money: START_MONEY, pos: 0, inJail: false, jailTurns: 0, jailCards: [], bankrupt: false, debtTo: -1,
     })),
     props: {}, turn: 0, phase: 'roll', dice: [0, 0], lastTotal: 0,
@@ -825,7 +825,7 @@ function renderPlayers() {
   $('#players').innerHTML = `<h2>Joueurs</h2>` + S.players.map(p => `
     <div class="pl ${p.id === S.turn && S.phase !== 'gameover' ? 'active' : ''} ${p.bankrupt ? 'out' : ''} ${S.winner === p.id ? 'winner' : ''}" style="--c:${p.color}">
       <div class="pl-head">
-        <span class="tok">${p.token}</span>
+        <span class="tok">${p.token}</span>${p.photo ? avatarFor(p, 'pl-photo') : ''}
         <b class="pl-name">${esc(p.name)}</b>${p.bot ? '<span class="tag">🤖 ordi</span>' : ''}${netTags(p)}
         <span class="money ${p.money < 0 ? 'neg' : ''}">${p.bankrupt ? 'faillite' : fmt(p.money)}</span>
       </div>

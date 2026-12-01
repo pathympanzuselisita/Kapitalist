@@ -37,7 +37,7 @@ const AccountsLocal = (() => {
   }
   const norm = s => s.trim().toLowerCase();
 
-  const pub = u => u && { id: u.id, pseudo: u.pseudo, avatar: u.avatar, code: u.code, created: u.created, stats: { ...u.stats } };
+  const pub = u => u && { id: u.id, pseudo: u.pseudo, avatar: u.avatar, photo: u.photo || null, code: u.code, created: u.created, stats: { ...u.stats } };
   function me(db) {
     const u = db.users[sessionId()];
     if (!u) return null;
@@ -91,6 +91,17 @@ const AccountsLocal = (() => {
       if (pseudo !== undefined && pseudo.trim() !== u.pseudo) { checkPseudo(db, pseudo, u.id); u.pseudo = pseudo.trim(); u.pseudoLower = norm(pseudo); }
       if (avatar) u.avatar = avatar;
       store(db);
+      return me(db);
+    },
+
+    async setPhoto(dataUrl) {
+      const db = load(), u = requireMe(db);
+      u.photo = dataUrl; store(db);
+      return me(db);
+    },
+    async removePhoto() {
+      const db = load(), u = requireMe(db);
+      delete u.photo; store(db);
       return me(db);
     },
 
@@ -202,6 +213,8 @@ const AccountsOnline = (() => {
     logout: async () => { try { await post('/logout'); } finally { me = null; } },
     updateProfile: o => api('PATCH', '/me', o).then(d => d.me),
     changePassword: (old, pw) => post('/me/password', { old, pw }),
+    setPhoto: data => post('/me/photo', { data }).then(d => d.me),
+    removePhoto: () => api('DELETE', '/me/photo').then(d => d.me),
     deleteAccount: async pw => { const id = me && me.id; await api('DELETE', '/me', { pw }); me = null; return id; },
     sendRequest: q => post('/friends/request', { q }).then(d => d.message),
     accept: id => post(`/friends/${fid(id)}/accept`),
@@ -219,4 +232,32 @@ async function initAccounts() {
     const r = await fetch('api/health', { cache: 'no-store' });
     if (r.ok && (await r.json()).ok) { Accounts = AccountsOnline; await Accounts.refresh(); }
   } catch (e) { /* pas de serveur : mode local */ }
+}
+
+/* ---------------- avatar : photo de profil, ou initiale sur fond coloré ---------------- */
+function avatarFor(person, cls = '') {
+  const name = (person && (person.pseudo || person.name)) || '?';
+  const photo = person && person.photo;
+  if (photo) return `<span class="m-avatar photo ${cls}"><img src="${esc(photo)}" alt="" loading="lazy"></span>`;
+  let h = 0; for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360;
+  return `<span class="m-avatar initial ${cls}" style="--h:${h}">${esc([...name.trim()][0] || '?').toUpperCase()}</span>`;
+}
+// Photo choisie par l'utilisateur : recadrée en carré et réduite à 256 px (JPEG léger)
+function resizePhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) return reject(new Error('Choisissez une image (JPEG, PNG, WebP…).'));
+    if (file.size > 15 * 1024 * 1024) return reject(new Error('Image trop lourde (15 Mo maximum).'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight), S = 256;
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Impossible de lire cette image.')); };
+    img.src = url;
+  });
 }

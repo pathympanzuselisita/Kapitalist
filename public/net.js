@@ -95,7 +95,7 @@ const Net = (() => {
   }
   function startAsHost() {
     const used = room.members.map(x => x.token);
-    const cfg = room.members.map(x => ({ name: x.pseudo, token: x.token, bot: false, accountId: x.id }));
+    const cfg = room.members.map(x => ({ name: x.pseudo, token: x.token, bot: false, accountId: x.id, photo: x.photo || null }));
     for (let k = 0; k < room.bots; k++) {
       const t = TOKENS.find(x => !used.includes(x)); used.push(t);
       cfg.push({ name: `Ordi ${k + 1}`, token: t, bot: true, accountId: null });
@@ -248,7 +248,7 @@ const Net = (() => {
     let el = $('#invites');
     if (!el) { el = document.createElement('div'); el.id = 'invites'; document.body.appendChild(el); }
     el.innerHTML = invites.map(i => `<div class="invite">
-      <span class="m-avatar">${i.from.avatar}</span>
+      ${avatarFor(i.from)}
       <div><b>${esc(i.from.pseudo)}</b> vous invite à une partie !<small>Salon ${i.code}</small></div>
       <button class="btn ok sm" data-act="net-join" data-arg="${i.code}">Rejoindre</button>
       <button class="btn alt sm" data-act="net-dismiss" data-arg="${i.code}" aria-label="Ignorer">✕</button></div>`).join('');

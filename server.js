@@ -56,6 +56,9 @@ create table if not exists friendships (
   primary key (a, b)
 );
 create index if not exists friendships_b on friendships(b);
+alter table users add column if not exists photo bytea;
+alter table users add column if not exists photo_type text;
+alter table users add column if not exists photo_v integer not null default 0;
 `;
 
 /* ------------------------------- outils ------------------------------- */
@@ -92,20 +95,23 @@ async function newCode() {
 }
 
 let presence = () => false; // remplacé par le module en ligne
+const photoUrl = u => u.photo_v ? `/api/photo/${encodeURIComponent(u.id)}?v=${u.photo_v}` : null;
 const pub = u => ({
   id: u.id, pseudo: u.pseudo, avatar: u.avatar, code: u.code, created: new Date(u.created_at).getTime(),
   stats: { played: u.played, wins: u.wins, best: u.best }, online: presence(u.id),
+  photo: photoUrl(u),
 });
+const COLS = 'u.id, u.pseudo, u.avatar, u.code, u.created_at, u.played, u.wins, u.best, u.photo_v';
 async function meOf(userId) {
-  const { rows: [u] } = await db.query('select * from users where id = $1', [userId]);
+  const { rows: [u] } = await db.query(`select ${COLS} from users u where u.id = $1`, [userId]);
   if (!u) return null;
   const list = async (sql) => (await db.query(sql, [userId])).rows.map(pub).sort((x, y) => x.pseudo.localeCompare(y.pseudo, 'fr'));
   return {
     ...pub(u),
-    friends: await list(`select u.* from friendships f join users u on u.id = case when f.a = $1 then f.b else f.a end
+    friends: await list(`select ${COLS} from friendships f join users u on u.id = case when f.a = $1 then f.b else f.a end
                          where f.status = 'friends' and (f.a = $1 or f.b = $1)`),
-    requestsIn: await list(`select u.* from friendships f join users u on u.id = f.a where f.status = 'pending' and f.b = $1`),
-    requestsOut: await list(`select u.* from friendships f join users u on u.id = f.b where f.status = 'pending' and f.a = $1`),
+    requestsIn: await list(`select ${COLS} from friendships f join users u on u.id = f.a where f.status = 'pending' and f.b = $1`),
+    requestsOut: await list(`select ${COLS} from friendships f join users u on u.id = f.b where f.status = 'pending' and f.a = $1`),
   };
 }
 
@@ -145,6 +151,7 @@ setInterval(() => db.query('delete from sessions where expires_at < now()').catc
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use('/api/me/photo', express.json({ limit: '400kb' }));
 app.use(express.json({ limit: '20kb' }));
 app.use((req, res, next) => { // les requêtes qui modifient doivent être en JSON (protection CSRF)
   if (req.path.startsWith('/api/') && !['GET', 'HEAD'].includes(req.method) && !req.is('application/json')) return res.status(415).json({ error: 'Format attendu : JSON.' });
@@ -203,6 +210,38 @@ app.patch('/api/me', route(async (req, res) => {
   }
   if (req.body.avatar) await db.query('update users set avatar = $1 where id = $2', [validAvatar(req.body.avatar), id]);
   await sendMe(res, id);
+}));
+
+/* ---------------------------- photo de profil ---------------------------- */
+const PHOTO_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
+app.post('/api/me/photo', route(async (req, res) => {
+  const id = await auth(req);
+  rateLimit(req, 'photo', 30, 60 * 60 * 1000);
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body.data || ''));
+  if (!m || !PHOTO_TYPES[m[1]]) fail(400, 'Format d\'image non reconnu (JPEG, PNG ou WebP).');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 250 * 1024) fail(413, 'Image trop lourde.');
+  // vérifie la signature du fichier (pas seulement ce qu'annonce le navigateur)
+  const sig = buf.subarray(0, 12);
+  const ok = (m[1] === 'image/jpeg' && sig[0] === 0xff && sig[1] === 0xd8)
+    || (m[1] === 'image/png' && sig.toString('hex', 0, 4) === '89504e47')
+    || (m[1] === 'image/webp' && sig.toString('ascii', 0, 4) === 'RIFF' && sig.toString('ascii', 8, 12) === 'WEBP');
+  if (!ok) fail(400, 'Ce fichier n\'est pas une image valide.');
+  await db.query('update users set photo = $1, photo_type = $2, photo_v = photo_v + 1 where id = $3', [buf, m[1], id]);
+  await sendMe(res, id);
+}));
+app.delete('/api/me/photo', route(async (req, res) => {
+  const id = await auth(req);
+  await db.query('update users set photo = null, photo_type = null, photo_v = 0 where id = $1', [id]);
+  await sendMe(res, id);
+}));
+app.get('/api/photo/:id', route(async (req, res) => {
+  const { rows: [u] } = await db.query('select photo, photo_type from users where id = $1', [req.params.id]);
+  if (!u || !u.photo) return res.status(404).end();
+  res.setHeader('Content-Type', u.photo_type);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.end(u.photo);
 }));
 
 app.post('/api/me/password', route(async (req, res) => {

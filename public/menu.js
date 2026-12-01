@@ -12,7 +12,9 @@ const Menu = (() => {
   const setMsg = (text, type = 'err') => { msg = { text, type }; };
   const msgHtml = () => msg ? `<div class="m-msg ${msg.type}">${esc(msg.text)}</div>` : '';
   const pct = s => s.played ? Math.round(100 * s.wins / s.played) : 0;
-  const avatarHtml = (a, big) => `<span class="m-avatar ${big ? 'big' : ''}">${a}</span>`;
+  const avatarHtml = (person, big) => avatarFor(person, big ? 'big' : '');
+  // seule une photo hébergée par le serveur est copiée dans la partie (pas de photo locale trop lourde)
+  const gamePhoto = p => p && typeof p.photo === 'string' && p.photo.startsWith('/api/') ? p.photo : null;
 
   function open(s = 'home') {
     if (!el) el = $('#menu');
@@ -108,7 +110,7 @@ const Menu = (() => {
           <img class="menu-logo" src="img/logo-t.webp" alt="Kapitalist">
           <nav class="menu-nav">${items.map(([act, arg, label, cls]) => `<button class="${cls}" data-act="${act}" ${arg ? `data-arg="${arg}"` : ''}>${label}</button>`).join('')}</nav>
         </div>
-        <button class="user-chip" data-act="m-go" data-arg="profile">${avatarHtml(u.avatar)}
+        <button class="user-chip" data-act="m-go" data-arg="profile">${avatarHtml(u)}
           <span><b>${esc(u.pseudo)}</b><small>${u.stats.wins} victoire${u.stats.wins > 1 ? 's' : ''} · ${u.stats.played} partie${u.stats.played > 1 ? 's' : ''}</small></span></button>
         <div class="net-status ${net[0]}">● ${net[1]}</div>`;
     },
@@ -130,7 +132,6 @@ const Menu = (() => {
           <label>Pseudo<input name="pseudo" autocomplete="username" maxlength="16" required autofocus placeholder="3 à 16 caractères"></label>
           <label>Mot de passe<input name="pw" type="password" autocomplete="new-password" required placeholder="6 caractères minimum"></label>
           <label>Confirmer le mot de passe<input name="pw2" type="password" autocomplete="new-password" required></label>
-          <fieldset><legend>Votre pion</legend>${avatarPicker('🚗')}</fieldset>
           <button class="mbtn primary" type="submit">Créer mon compte</button>
         </form>
         <p class="m-note">🔒 ${Accounts.mode === 'online' ? 'Votre compte est enregistré en ligne : retrouvez-le sur tous vos appareils.' : 'Votre compte est enregistré sur cet appareil, dans ce navigateur.'}</p>
@@ -141,8 +142,13 @@ const Menu = (() => {
       const u = Accounts.current();
       const since = new Date(u.created).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
       return `
-        <div class="m-profile">${avatarHtml(u.avatar, true)}<div><b>${esc(u.pseudo)}</b><small>Membre depuis le ${since}</small>
-          <span class="m-code">Code ami : <b>${u.code}</b> <button class="link" data-act="m-copy" data-arg="${u.code}">Copier</button></span></div></div>
+        <div class="m-profile">
+          <label class="photo-pick" title="Changer la photo">${avatarHtml(u, true)}<span class="photo-edit">📷</span>
+            <input type="file" id="photo-input" accept="image/*" hidden></label>
+          <div><b>${esc(u.pseudo)}</b><small>Membre depuis le ${since}</small>
+          <span class="m-code">Code ami : <b>${u.code}</b> <button class="link" data-act="m-copy" data-arg="${u.code}">Copier</button></span>
+          <span class="photo-btns"><label class="btn alt sm" for="photo-input">📷 ${u.photo ? 'Changer la photo' : 'Ajouter une photo'}</label>
+            ${u.photo ? '<button class="btn alt sm" data-act="m-photo-del">Retirer</button>' : ''}</span></div></div>
         <div class="m-stats">
           <div><b>${u.stats.played}</b><small>parties</small></div>
           <div><b>${u.stats.wins}</b><small>victoires</small></div>
@@ -152,7 +158,6 @@ const Menu = (() => {
         <form data-form="profile" class="m-form">
           <h3>Modifier mon profil</h3>
           <label>Pseudo<input name="pseudo" value="${esc(u.pseudo)}" maxlength="16" required></label>
-          <fieldset><legend>Pion préféré</legend>${avatarPicker(u.avatar)}</fieldset>
           <button class="mbtn" type="submit">Enregistrer</button>
         </form>
         <form data-form="password" class="m-form">
@@ -172,7 +177,7 @@ const Menu = (() => {
 
     friends() {
       const u = Accounts.current();
-      const person = (f, actions) => `<li class="m-friend">${avatarHtml(f.avatar)}<div><b>${esc(f.pseudo)}${f.online ? ' <span class="m-online-dot" title="En ligne"></span>' : ''}</b>
+      const person = (f, actions) => `<li class="m-friend">${avatarHtml(f)}<div><b>${esc(f.pseudo)}${f.online ? ' <span class="m-online-dot" title="En ligne"></span>' : ''}</b>
         <small>${f.stats.wins} victoire${f.stats.wins > 1 ? 's' : ''} · ${f.stats.played} partie${f.stats.played > 1 ? 's' : ''}</small></div>
         <span class="m-actions">${actions}</span></li>`;
       return `
@@ -199,15 +204,16 @@ const Menu = (() => {
       const rows = ngRows.map((r, k) => `
         <div class="ng-row">
           <select class="ng-tok" aria-label="Pion">${TOKENS.map(t => `<option ${t === r.token ? 'selected' : ''}>${t}</option>`).join('')}</select>
-          <span class="ng-name">${esc(r.name)}<small>${r.kind === 'me' ? 'Vous' : r.kind === 'friend' ? 'Ami(e)' : 'Ordinateur 🤖'}</small></span>
+          <span class="ng-who">${r.kind === 'bot' ? '<span class="m-avatar">🤖</span>' : avatarFor(r.kind === 'me' ? Accounts.current() : (Accounts.current().friends.find(f => f.id === r.accountId) || r))}
+            <span class="ng-name">${esc(r.name)}<small>${r.kind === 'me' ? 'Vous' : r.kind === 'friend' ? 'Ami(e)' : 'Ordinateur'}</small></span></span>
           ${r.kind === 'me' ? '<span></span>' : `<button class="btn alt sm" data-act="m-ngdel" data-arg="${k}" aria-label="Retirer">✕</button>`}
         </div>`).join('');
       const full = ngRows.length >= 6;
       return `
-        <p class="m-note">De 2 à 6 joueurs sur le même écran. Les parties comptent dans les statistiques des comptes.</p>
+        <p class="m-note">De 2 à 6 joueurs sur le même écran. Choisissez le pion de chaque joueur ci-dessous.</p>
         <div class="ng-rows">${rows}</div>
         <div class="m-row wrap">
-          ${freeFriends.length ? `<select id="ng-friend" aria-label="Ami à ajouter">${freeFriends.map(f => `<option value="${f.id}">${f.avatar} ${esc(f.pseudo)}</option>`).join('')}</select>
+          ${freeFriends.length ? `<select id="ng-friend" aria-label="Ami à ajouter">${freeFriends.map(f => `<option value="${f.id}">${esc(f.pseudo)}</option>`).join('')}</select>
             <button class="btn alt sm" data-act="m-ngfriend" ${full ? 'disabled' : ''}>+ Ajouter cet ami</button>`
           : `<button class="btn alt sm" data-act="m-go" data-arg="friends">👥 Ajouter des amis</button>`}
           <button class="btn alt sm" data-act="m-ngbot" ${full ? 'disabled' : ''}>+ Ordinateur</button>
@@ -241,7 +247,7 @@ const Menu = (() => {
         <button class="link" data-act="m-copy" data-arg="${r.code}">Copier</button></div>
       <h3>Joueurs (${total}/6)</h3>
       <ul class="m-list">${r.members.map(m => `<li class="m-friend">
-          <span class="m-avatar">${m.token}</span>
+          <span class="av-wrap">${avatarHtml(m)}<span class="tok-badge">${m.token}</span></span>
           <div><b>${esc(m.pseudo)} ${m.online ? '<span class="m-online-dot" title="En ligne"></span>' : '<small>(hors ligne)</small>'}</b>
             <small>${m.id === r.hostId ? '👑 Hôte' : 'Invité(e)'}${m.id === u.id ? ' · vous' : ''}</small></div>
           <span class="m-actions">${host && m.id !== u.id ? `<button class="btn alt sm" data-act="net-kick" data-arg="${m.id}">Retirer</button>` : ''}</span></li>`).join('')}
@@ -254,7 +260,7 @@ const Menu = (() => {
       <h3>Mon pion</h3>
       <div class="m-avatars">${TOKENS.map(t => `<label><input type="radio" name="room-token" data-act="net-token" data-arg="${t}" ${t === me.token ? 'checked' : ''} ${others.includes(t) ? 'disabled' : ''}><span class="${others.includes(t) ? 'taken' : ''}">${t}</span></label>`).join('')}</div>
       ${r.status === 'lobby' ? `<h3>Inviter des amis</h3>
-        ${friends.length ? `<ul class="m-list">${friends.map(f => `<li class="m-friend">${avatarHtml(f.avatar)}
+        ${friends.length ? `<ul class="m-list">${friends.map(f => `<li class="m-friend">${avatarHtml(f)}
             <div><b>${esc(f.pseudo)} ${f.online ? '<span class="m-online-dot"></span>' : ''}</b><small>${f.online ? 'En ligne' : 'Hors ligne : envoyez-lui le code'}</small></div>
             <span class="m-actions"><button class="btn ok sm" data-act="net-invite" data-arg="${f.id}" ${f.online ? '' : 'disabled'}>Inviter</button></span></li>`).join('')}</ul>`
           : `<p class="m-empty">Ajoutez des amis pour les inviter, ou partagez le code du salon.</p>`}` : ''}
@@ -263,9 +269,6 @@ const Menu = (() => {
       <div class="m-row"><button class="mbtn" data-act="net-leave">🚪 Quitter le salon</button></div>`;
   };
 
-  function avatarPicker(sel) {
-    return `<div class="m-avatars">${TOKENS.map(t => `<label><input type="radio" name="avatar" value="${t}" ${t === sel ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
-  }
 
   /* ---------------------------- nouvelle partie ---------------------------- */
   function freeToken(pref) {
@@ -274,7 +277,7 @@ const Menu = (() => {
   }
   function initNewGame() {
     const u = Accounts.current();
-    ngRows = [{ kind: 'me', accountId: u.id, name: u.pseudo, token: u.avatar }];
+    ngRows = [{ kind: 'me', accountId: u.id, name: u.pseudo, photo: gamePhoto(u), token: TOKENS[0] }];
     ngRows.push({ kind: 'bot', name: 'Ordi 1', token: freeToken() });
   }
   function readNg() {
@@ -318,18 +321,19 @@ const Menu = (() => {
       readNg();
       const id = $('#ng-friend').value;
       const f = Accounts.current().friends.find(x => x.id === id);
-      if (f && ngRows.length < 6) ngRows.push({ kind: 'friend', accountId: f.id, name: f.pseudo, token: freeToken(f.avatar) });
+      if (f && ngRows.length < 6) ngRows.push({ kind: 'friend', accountId: f.id, name: f.pseudo, photo: gamePhoto(f), token: freeToken() });
       draw();
     },
     'm-ngbot': () => { readNg(); if (ngRows.length < 6) ngRows.push({ kind: 'bot', name: '', token: freeToken() }); renameBots(); draw(); },
     'm-ngdel': k => { readNg(); ngRows.splice(+k, 1); renameBots(); draw(); },
+    'm-photo-del': () => guard(async () => { await Accounts.removePhoto(); setMsg('Photo retirée.', 'ok'); }),
     'm-start': () => {
       readNg();
       if (new Set(ngRows.map(r => r.token)).size !== ngRows.length) { setMsg('Chaque joueur doit avoir un pion différent.'); return draw(); }
       if (S && S.phase !== 'gameover' && !confirm('Abandonner la partie en cours ?')) return;
       Net.leaveQuiet();
       hide();
-      newGame(ngRows.map(r => ({ name: r.name, token: r.token, bot: r.kind === 'bot', accountId: r.accountId || null })));
+      newGame(ngRows.map(r => ({ name: r.name, token: r.token, bot: r.kind === 'bot', accountId: r.accountId || null, photo: r.photo || null })));
     },
   };
 
@@ -340,12 +344,12 @@ const Menu = (() => {
     },
     async signup(f) {
       if (f.pw.value !== f.pw2.value) throw new Error('Les deux mots de passe ne sont pas identiques.');
-      await Accounts.signup(f.pseudo.value, f.pw.value, (f.querySelector('[name=avatar]:checked') || {}).value);
+      await Accounts.signup(f.pseudo.value, f.pw.value);
       afterLogin();
       setMsg('Compte créé, bienvenue !', 'ok');
     },
     async profile(f) {
-      await Accounts.updateProfile({ pseudo: f.pseudo.value, avatar: (f.querySelector('[name=avatar]:checked') || {}).value });
+      await Accounts.updateProfile({ pseudo: f.pseudo.value });
       setMsg('Profil enregistré.', 'ok');
     },
     async password(f) {
@@ -369,6 +373,16 @@ const Menu = (() => {
       setMsg(await Accounts.sendRequest(f.q.value), 'ok');
     },
   };
+
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'photo-input' || !e.target.files[0]) return;
+    const file = e.target.files[0];
+    guard(async () => {
+      const data = await resizePhoto(file);
+      await Accounts.setPhoto(data);
+      setMsg('Photo de profil enregistrée !', 'ok');
+    });
+  });
 
   document.addEventListener('submit', e => {
     const f = e.target.closest('form[data-form]');

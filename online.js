@@ -24,7 +24,7 @@ module.exports = function attachOnline({ server, db, sessionUser, meOf, TOKENS, 
   }
   const view = r => ({
     code: r.code, hostId: r.hostId, status: r.status, bots: r.bots,
-    members: r.members.map(m => ({ id: m.id, pseudo: m.pseudo, avatar: m.avatar, token: m.token, online: isOnline(m.id) })),
+    members: r.members.map(m => ({ id: m.id, pseudo: m.pseudo, photo: m.photo, token: m.token, online: isOnline(m.id) })),
   });
   function broadcastRoom(r, extra = {}) { const v = view(r); r.members.forEach(m => sendTo(m.id, { t: 'room', room: v, ...extra })); }
   function newCode() {
@@ -37,7 +37,8 @@ module.exports = function attachOnline({ server, db, sessionUser, meOf, TOKENS, 
     return pref && TOKENS.includes(pref) && !used.includes(pref) ? pref : TOKENS.find(t => !used.includes(t));
   }
   async function userInfo(id) {
-    const { rows: [u] } = await db.query('select id, pseudo, avatar from users where id = $1', [id]);
+    const { rows: [u] } = await db.query('select id, pseudo, photo_v from users where id = $1', [id]);
+    if (u) u.photo = u.photo_v ? `/api/photo/${encodeURIComponent(u.id)}?v=${u.photo_v}` : null;
     return u;
   }
   async function areFriends(a, b) {
@@ -76,7 +77,7 @@ module.exports = function attachOnline({ server, db, sessionUser, meOf, TOKENS, 
       if (userRoom.has(uid)) leave(uid, true);
       const u = await userInfo(uid);
       const r = { code: newCode(), hostId: uid, status: 'lobby', bots: 0, members: [], state: null, created: Date.now(), touched: Date.now() };
-      r.members.push({ id: u.id, pseudo: u.pseudo, avatar: u.avatar, token: freeToken(r, u.avatar) });
+      r.members.push({ id: u.id, pseudo: u.pseudo, photo: u.photo, token: freeToken(r) });
       rooms.set(r.code, r); userRoom.set(uid, r.code);
       broadcastRoom(r);
     },
@@ -89,7 +90,7 @@ module.exports = function attachOnline({ server, db, sessionUser, meOf, TOKENS, 
       if (r.members.length + r.bots >= MAX_PLAYERS) return sendTo(uid, { t: 'error', text: 'Ce salon est complet.' });
       if (userRoom.has(uid)) leave(uid, true);
       const u = await userInfo(uid);
-      r.members.push({ id: u.id, pseudo: u.pseudo, avatar: u.avatar, token: freeToken(r, u.avatar) });
+      r.members.push({ id: u.id, pseudo: u.pseudo, photo: u.photo, token: freeToken(r) });
       userRoom.set(uid, code);
       broadcastRoom(r);
     },
@@ -100,7 +101,7 @@ module.exports = function attachOnline({ server, db, sessionUser, meOf, TOKENS, 
       if (!(await areFriends(uid, target))) return sendTo(uid, { t: 'error', text: 'Vous ne pouvez inviter que vos amis.' });
       if (!isOnline(target)) return sendTo(uid, { t: 'error', text: 'Cet ami n\'est pas connecté pour le moment : envoyez-lui le code du salon.' });
       const me = r.members.find(x => x.id === uid);
-      sendTo(target, { t: 'invited', code: r.code, from: { pseudo: me.pseudo, avatar: me.avatar } });
+      sendTo(target, { t: 'invited', code: r.code, from: { pseudo: me.pseudo, photo: me.photo } });
       sendTo(uid, { t: 'info', text: 'Invitation envoyée !' });
     },
     async token(uid, m, r) {

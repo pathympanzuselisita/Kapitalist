@@ -819,3 +819,17 @@ body.in-menu { overflow: hidden; }
   .splash-hint { bottom: 10px; }
   #splash::before { top: 8vh; } #splash::after { bottom: 12vh; }
 }
+
+/* ---------------- Avatars : photo de profil ou initiale ---------------- */
+.m-avatar.initial { background: hsl(var(--h) 45% 32%); color: var(--cream); font-weight: 900; font-style: italic; border-color: var(--neon); }
+.m-avatar.photo { padding: 0; overflow: hidden; background: var(--bg); }
+.m-avatar.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.m-avatar.pl-photo { width: 26px; height: 26px; border-width: 2px; font-size: 13px; }
+.photo-pick { position: relative; cursor: pointer; flex: none; }
+.photo-pick .photo-edit { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--neon); font-size: 14px; box-shadow: 0 2px 8px #0008; }
+.photo-pick:hover .m-avatar { box-shadow: 0 0 0 3px #00f17755; }
+.photo-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.photo-btns label.btn { cursor: pointer; }
+.av-wrap { position: relative; flex: none; }
+.tok-badge { position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--panel2); border: 1px solid var(--neon); }
+.ng-who { display: flex; align-items: center; gap: 10px; min-width: 0; } .ng-who .m-avatar { width: 36px; height: 36px; font-size: 17px; }

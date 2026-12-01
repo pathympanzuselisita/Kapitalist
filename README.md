@@ -1,43 +1,61 @@
 # 🎲 Kapitalist — Édition Val-d'Oise
 
-Un jeu de plateau d'achat de propriétés **en 3D** avec les villes du Val-d'Oise (95), jouable directement dans le navigateur.
+Un jeu de plateau d'achat de propriétés **en 3D** avec les villes du Val-d'Oise (95), jouable dans le navigateur,
+avec **comptes joueurs**, **liste d'amis** et statistiques.
 Les propriétés les plus chères sont **La Collégiale** (350 €) et **Poinca** (400 €) !
 
 ## Le jeu
 
-- Plateau 3D de 44 cases : 25 villes du 95 (dont Montmagny, Groslay et Saint-Brice-sous-Forêt), 4 gares, 2 services publics.
-- Un **lieu emblématique en 3D** à côté de chaque ville : l'Axe majeur de Cergy, la cathédrale Saint-Maclou de Pontoise,
-  le moulin de Sannois, le lac et le casino d'Enghien, l'hippodrome de Soisy, la plage de L'Isle-Adam, les vergers de Groslay, etc.
-- Animations : dés qui roulent, pions qui avancent case par case, cartes qui se retournent, moulin et avions animés.
-- **Enchères** : si un joueur refuse d'acheter une propriété, elle est mise aux enchères entre tous les joueurs.
-- 2 à 6 joueurs sur le même écran, humains ou ordinateurs. Échanges, maisons, hôtels, hypothèques, prison, faillite.
-- **Paramètres** (⚙️) : qualité graphique Élevée / Moyenne / Basse / Plateau 2D, animations activables, vitesse des ordinateurs.
-  Pour un ordinateur peu puissant, choisissez « Basse » ou « Plateau 2D ».
-- Sauvegarde automatique dans le navigateur.
+- **Menu principal** : Nouvelle partie, Profil, Amis, Paramètres. Un compte est nécessaire pour jouer.
+- **Profil** : pseudo, pion préféré, code ami, statistiques (parties, victoires, record de fortune), mot de passe, suppression du compte.
+- **Amis** : ajout par pseudo ou code ami (`KAP-XXXX`), demandes reçues / envoyées, acceptation, retrait.
+  Les amis peuvent être ajoutés comme joueurs dans une nouvelle partie (sur le même écran).
+- Plateau 3D de 44 cases : 25 villes du 95, 4 gares, 2 services publics, un **monument en 3D** par ville.
+- Animations (dés, pions, cartes), **enchères**, échanges, maisons, hôtels, hypothèques, prison, faillite.
+- **Paramètres** : qualité graphique Élevée / Moyenne / Basse / Plateau 2D, animations, vitesse des ordinateurs.
 
-En 3D : faites glisser pour tourner autour du plateau, molette ou pincement pour zoomer, survolez une case pour voir son monument.
+## Héberger sur Render
 
-## Mettre en ligne avec GitHub Pages
+Le projet contient un fichier `render.yaml` qui crée automatiquement le site **et** la base de données.
 
-1. Créez un nouveau dépôt sur GitHub (par exemple `kapitalist`).
-2. Envoyez-y les fichiers :
+1. Mettez le projet sur GitHub :
    ```bash
    git remote add origin https://github.com/VOTRE-PSEUDO/kapitalist.git
    git push -u origin main
    ```
-3. Sur GitHub : **Settings → Pages → Build and deployment**, choisissez **Deploy from a branch**, branche `main`, dossier `/ (root)`, puis **Save**.
-4. Après une minute, le jeu est en ligne sur `https://VOTRE-PSEUDO.github.io/kapitalist/`.
+2. Créez un compte sur [render.com](https://render.com) (connexion avec GitHub).
+3. Dans le tableau de bord Render : **New → Blueprint**, choisissez le dépôt `kapitalist`, puis **Apply**.
+   Render crée le service web `kapitalist` et la base PostgreSQL `kapitalist-db`.
+4. Après quelques minutes, le jeu est en ligne sur `https://kapitalist.onrender.com` (ou une adresse proche).
 
-> La 3D utilise la bibliothèque Three.js chargée depuis Internet : le jeu doit être ouvert via une adresse web (GitHub Pages
-> ou un petit serveur local), pas en double-cliquant sur le fichier. Pour tester chez vous : `python3 -m http.server`
-> dans le dossier, puis ouvrez `http://localhost:8000`.
+À savoir sur l'offre gratuite de Render :
+- le serveur se met en veille après un moment sans visite ; le premier chargement suivant prend environ une minute ;
+- la base de données gratuite a une durée de vie limitée : vérifiez les conditions actuelles sur render.com
+  et passez-la sur une offre payante pour garder les comptes durablement.
 
-## Personnaliser
+## Lancer chez soi
 
-| Fichier       | Contenu |
-|---------------|---------|
-| `config.js`   | Villes, prix, loyers, couleurs des groupes, lieux emblématiques |
-| `game.js`     | Règles, cartes « Coup de bol » / « Caisse du 95 », enchères, ordinateurs, interface |
-| `board3d.js`  | Plateau 3D et modèles des monuments |
-| `board2d.js`  | Plateau 2D (mode léger) |
-| `style.css`   | Apparence |
+Il faut [Node.js](https://nodejs.org) 20 ou plus et une base PostgreSQL.
+
+```bash
+npm install
+DATABASE_URL=postgres://utilisateur:motdepasse@localhost:5432/kapitalist npm start
+```
+
+Puis ouvrez `http://localhost:3000`.
+Sans serveur (en ouvrant simplement le dossier `public/` avec un petit serveur web), le jeu fonctionne aussi :
+les comptes sont alors enregistrés dans le navigateur uniquement.
+
+## Organisation
+
+| Fichier              | Contenu |
+|----------------------|---------|
+| `server.js`          | Serveur Node.js : API des comptes, des amis et des statistiques (PostgreSQL) |
+| `render.yaml`        | Configuration d'hébergement Render |
+| `public/config.js`   | Villes, prix, loyers, couleurs, lieux emblématiques |
+| `public/game.js`     | Règles, cartes, enchères, ordinateurs, interface de jeu |
+| `public/menu.js`     | Menu principal, connexion, profil, amis, nouvelle partie |
+| `public/accounts.js` | Comptes : version en ligne (serveur) ou locale (navigateur) |
+| `public/board3d.js`  | Plateau 3D et monuments |
+| `public/board2d.js`  | Plateau 2D (mode léger) |
+| `public/style.css`   | Apparence |

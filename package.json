@@ -1,0 +1,17 @@
+{
+  "name": "kapitalist",
+  "version": "1.0.0",
+  "description": "Kapitalist — jeu de plateau 3D du Val-d'Oise, avec comptes et amis",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "4.21.2",
+    "pg": "8.13.1"
+  }
+}

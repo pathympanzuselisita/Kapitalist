@@ -697,6 +697,12 @@ const Board3D = (() => {
       await hop(t.obj, from, tokenSpot(pid, to, to === JAIL_POS), stepMs(1) * 4, 2.2);
       shown[pid] = to;
     },
+    setAttract(on) {
+      if (!controls) return;
+      controls.autoRotate = !!on && SET.anim;
+      controls.autoRotateSpeed = 0.5;
+      dirty = true;
+    },
     resetView: () => moveCamera(false),
     topView: () => moveCamera(true),
     dispose() {

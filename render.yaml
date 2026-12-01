@@ -1,0 +1,21 @@
+# Configuration Render (Blueprint) : crée le site web + la base PostgreSQL.
+services:
+  - type: web
+    name: kapitalist
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kapitalist-db
+          property: connectionString
+
+databases:
+  - name: kapitalist-db
+    plan: free
+    databaseName: kapitalist

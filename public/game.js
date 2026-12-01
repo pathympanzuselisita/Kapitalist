@@ -45,7 +45,7 @@ const CHEST = [
 
 const TOKENS = ['🚗', '🐕', '🎩', '🚲', '🥐', '⚽', '🛴', '🐈', '🚀', '🦊'];
 const PCOLORS = ['#e63946', '#1d70b8', '#2a9d8f', '#f39c12', '#8e44ad', '#34495e'];
-const SAVE_KEY = 'grand-jeu-95-sauvegarde-v2';
+const SAVE_KEY = 'kapitalist-partie';
 const SETTINGS_KEY = 'grand-jeu-95-parametres';
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
 
@@ -98,7 +98,7 @@ function newGame(cfg) {
   S = {
     v: 2,
     players: cfg.map((c, k) => ({
-      id: k, name: c.name, token: c.token, color: PCOLORS[k], bot: c.bot,
+      id: k, name: c.name, token: c.token, color: PCOLORS[k], bot: c.bot, accountId: c.accountId || null,
       money: START_MONEY, pos: 0, inJail: false, jailTurns: 0, jailCards: [], bankrupt: false, debtTo: -1,
     })),
     props: {}, turn: 0, phase: 'roll', dice: [0, 0], lastTotal: 0,
@@ -110,6 +110,7 @@ function newGame(cfg) {
   log(`— Au tour de ${cur().token} ${cur().name}`);
   FX.length = 0;
   closeModal();
+  Menu.hide();
   resetRenderer().then(render);
 }
 
@@ -441,6 +442,7 @@ function bankrupt(p) {
   const left = alive();
   if (left.length === 1) {
     S.winner = left[0].id; S.phase = 'gameover'; S.auction = null;
+    recordStats();
     log(`🏆 ${left[0].name} remporte la partie !`);
   }
 }
@@ -451,6 +453,14 @@ function humanBankrupt() {
   if (!confirm(`${p.name}, déclarer faillite ? Vous serez éliminé(e) de la partie.`)) return;
   bankrupt(p);
   finish();
+}
+
+// Fin de partie : statistiques des joueurs qui ont un compte
+function recordStats() {
+  if (S.recorded) return;
+  S.recorded = true;
+  const res = S.players.filter(p => p.accountId).map(p => ({ accountId: p.accountId, won: p.id === S.winner, money: p.id === S.winner ? p.money : 0 }));
+  if (res.length) Accounts.recordGame(res).catch(e => console.warn('Statistiques non enregistrées :', e));
 }
 
 /* ============================== ÉCHANGES ============================== */
@@ -624,7 +634,7 @@ function botStep() {
 
 let botTimer = null;
 function scheduleBot() {
-  if (botTimer || !S || busy || S.phase === 'gameover' || !actor().bot) return;
+  if (botTimer || !S || busy || S.phase === 'gameover' || Menu.isOpen() || !actor().bot) return;
   botTimer = setTimeout(() => { botTimer = null; botStep(); }, botDelay());
 }
 
@@ -669,6 +679,7 @@ async function resetRenderer() {
     toast('Le plateau 3D n\'est pas disponible sur cet appareil : affichage en 2D.');
   }
   $('#view-btns').hidden = !R.is3D;
+  if (R.setAttract) R.setAttract(Menu.isOpen());
   if (S) R.sync();
 }
 
@@ -976,51 +987,17 @@ async function applySettings() {
   SET.anim = $('#set-anim').checked;
   saveSettings();
   closeModal();
-  if (!S) openSetup();
   if (SET.quality !== oldQ && !busy) await resetRenderer();
   else if (SET.quality !== oldQ) { const wait = setInterval(async () => { if (!busy) { clearInterval(wait); await resetRenderer(); render(); } }, 200); }
   render();
 }
 
-/* --- Écran de création de partie --- */
-let setupRows = [
-  { name: 'Joueur 1', token: TOKENS[0], bot: false },
-  { name: 'Ordi 1', token: TOKENS[1], bot: true },
-];
-function readSetup() {
-  setupRows = [...document.querySelectorAll('.srow')].map(r => ({
-    token: r.querySelector('.s-tok').value,
-    name: r.querySelector('.s-name').value.trim() || 'Joueur',
-    bot: r.querySelector('.s-type').value === 'b',
-  }));
-}
-function openSetup() {
-  const saved = !S ? loadSaved() : null;
-  const resume = saved && saved.phase !== 'gameover';
-  openModal(`
-    <h2>🎲 Nouvelle partie</h2>
-    <p class="muted">De 2 à 6 joueurs, humains ou ordinateurs, sur le même écran.</p>
-    <div id="setup-rows">${setupRows.map((r, k) => `
-      <div class="srow">
-        <select class="s-tok" aria-label="Pion">${TOKENS.map(t => `<option ${t === r.token ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <input class="s-name" maxlength="16" value="${esc(r.name)}" aria-label="Nom">
-        <select class="s-type" aria-label="Type"><option value="h">Humain</option><option value="b" ${r.bot ? 'selected' : ''}>Ordinateur</option></select>
-        <button class="btn alt sm" data-act="delrow" data-arg="${k}" ${setupRows.length <= 2 ? 'disabled' : ''} aria-label="Retirer">✕</button>
-      </div>`).join('')}
-    </div>
-    <div class="row"><button class="btn alt sm" data-act="addrow" ${setupRows.length >= 6 ? 'disabled' : ''}>+ Ajouter un joueur</button>
-      <button class="btn alt sm" data-act="settings">⚙️ Paramètres graphiques</button></div>
-    <div class="row end">
-      ${S ? '<button class="btn alt" data-act="close">Annuler</button>' : ''}
-      ${resume ? '<button class="btn alt" data-act="resume">Reprendre la partie sauvegardée</button>' : ''}
-      <button class="btn ok" data-act="start">Commencer</button>
-    </div>`, !S);
-}
-
 /* ============================== SAUVEGARDE ============================== */
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* stockage indisponible */ } }
+// une partie sauvegardée par compte
+const saveKey = () => `${SAVE_KEY}:${Accounts.currentId() || 'invite'}`;
+function save() { try { localStorage.setItem(saveKey(), JSON.stringify(S)); } catch (e) { /* stockage indisponible */ } }
 function loadSaved() {
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v === 2 && s.players ? s : null; } catch (e) { return null; }
+  try { const s = JSON.parse(localStorage.getItem(saveKey())); return s && s.v === 2 && s.players ? s : null; } catch (e) { return null; }
 }
 
 /* ============================== ÉVÉNEMENTS ============================== */
@@ -1041,26 +1018,12 @@ const ACTIONS = {
   mortgage: i => { mortgage(cur().id, +i); render(); showDeed(+i); },
   unmortgage: i => { unmortgage(cur().id, +i); render(); showDeed(+i); },
   rules: showRules,
-  settings: () => { if (!S) readSetup(); showSettings(); },
+  settings: showSettings,
   savesettings: applySettings,
-  newgame: openSetup,
-  close: () => { closeModal(); if (!S) openSetup(); },
+  newgame: () => Menu.open('newgame'),
+  close: closeModal,
   resetview: () => R && R.resetView && R.resetView(),
   topview: () => R && R.topView && R.topView(),
-  addrow: () => {
-    readSetup();
-    const used = setupRows.map(r => r.token);
-    setupRows.push({ name: `Joueur ${setupRows.length + 1}`, token: TOKENS.find(t => !used.includes(t)), bot: false });
-    openSetup();
-  },
-  delrow: k => { readSetup(); setupRows.splice(+k, 1); openSetup(); },
-  start: () => {
-    readSetup();
-    if (new Set(setupRows.map(r => r.token)).size !== setupRows.length) return alert('Chaque joueur doit avoir un pion différent.');
-    if (S && S.phase !== 'gameover' && !confirm('Abandonner la partie en cours ?')) return;
-    newGame(setupRows);
-  },
-  resume: () => { S = loadSaved(); closeModal(); if (R) R.sync(); render(); },
 };
 
 document.addEventListener('click', e => {
@@ -1084,5 +1047,6 @@ document.addEventListener('keydown', e => {
 });
 
 /* =============================== DÉMARRAGE =============================== */
+Object.assign(ACTIONS, Menu.actions);
 resetRenderer();
-openSetup();
+initAccounts().then(() => Menu.open('home'));

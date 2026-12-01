@@ -12,7 +12,7 @@ const QUALITY = {
 
 const Board3D = (() => {
   let T, q, container, renderer, scene, camera, controls, ro, raf = 0;
-  let dirty = true;
+  let dirty = true, paused = false, logoImg = null;
   let boardTexture;
   const tweens = new Set();
   const animators = new Set();
@@ -71,7 +71,7 @@ const Board3D = (() => {
     g.position.set(x, 0, z);
     return g;
   }
-  function textSprite(text, color = '#fff', bg = 'rgba(0,0,0,0)', size = 0.5, font = 'bold 72px system-ui, sans-serif') {
+  function textSprite(text, color = '#fff', bg = 'rgba(0,0,0,0)', size = 0.5, font = 'italic 900 72px "Saira", system-ui, sans-serif') {
     const c = document.createElement('canvas'); c.width = 512; c.height = 128;
     const x = c.getContext('2d');
     x.fillStyle = bg; x.fillRect(0, 0, 512, 128);
@@ -240,7 +240,7 @@ const Board3D = (() => {
       g.add(pyramid(0.24, 0.22, COL.gold, 0, 1.21, -0.12));
       for (const s of [-1, 1]) g.add(box(0.18, 0.4, 0.22, '#f0e6cf', s * 0.3, 0, -0.1), box(0.2, 0.03, 0.24, COL.gold, s * 0.3, 0.4, -0.1));
       g.add(cyl(0.1, 0.11, 0.04, '#cfc8b8', 0, 0, 0.27, 14), cyl(0.015, 0.015, 0.12, '#9cd3f5', 0, 0.04, 0.27, 6));
-      const label = textSprite('POINCA', '#ffd75e', 'rgba(0,0,0,0)', 0.22); label.position.set(0, 1.62, -0.12); g.add(label);
+      const label = textSprite('POINCA', '#00f177', 'rgba(0,0,0,0)', 0.22); label.position.set(0, 1.62, -0.12); g.add(label);
       return g;
     },
     riverChurch() {
@@ -290,8 +290,8 @@ const Board3D = (() => {
     if (line) lines.push(line);
     return lines;
   }
-  function drawText(ctx, text, y, size, px, maxW, weight = 700, color = '#1b1b1b') {
-    ctx.font = `${weight} ${size * px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  function drawText(ctx, text, y, size, px, maxW, weight = 700, color = '#01090b') {
+    ctx.font = `${weight} ${size * px}px "Saira", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
     ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const lines = wrapLines(ctx, text, maxW * px);
     lines.forEach((l, k) => ctx.fillText(l, 0, (y + (k - (lines.length - 1) / 2) * size * 1.12) * px));
@@ -301,42 +301,48 @@ const Board3D = (() => {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, 0, y * px);
   }
 
-  function drawBoardTexture(size) {
+  function drawBoardTexture(size, logo) {
     const c = document.createElement('canvas'); c.width = c.height = size;
     const ctx = c.getContext('2d');
     const px = size / BOARD_L;
-    ctx.fillStyle = '#d5ead8'; ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#f3e7c8'; ctx.fillRect(0, 0, size, size);
 
-    // centre : l'Oise, la Seine et le logo
+    // centre : écran rétro noir quadrillé de vert, comme le logo
     ctx.save();
     ctx.translate(size / 2, size / 2);
-    ctx.strokeStyle = '#9fcbe8'; ctx.lineCap = 'round';
-    ctx.lineWidth = 0.35 * px;
+    const inner = BOARD_L / 2 - CORNER;
+    ctx.fillStyle = '#01090b'; ctx.fillRect(-inner * px, -inner * px, 2 * inner * px, 2 * inner * px);
+    ctx.strokeStyle = '#0d3a24'; ctx.lineWidth = 0.025 * px;
+    for (let v = -inner + 0.5; v < inner; v += 0.5) {
+      ctx.beginPath(); ctx.moveTo(v * px, -inner * px); ctx.lineTo(v * px, inner * px); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-inner * px, v * px); ctx.lineTo(inner * px, v * px); ctx.stroke();
+    }
+    // l'Oise et la Seine en vert doux
+    ctx.strokeStyle = '#53a56c'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 0.3 * px;
     ctx.beginPath(); ctx.moveTo(-3.6 * px, -1.2 * px); ctx.bezierCurveTo(-2 * px, -2.8 * px, 0.5 * px, -0.6 * px, 3.6 * px, -3.0 * px); ctx.stroke();
-    ctx.lineWidth = 0.28 * px;
+    ctx.lineWidth = 0.24 * px;
     ctx.beginPath(); ctx.moveTo(-3.6 * px, 2.6 * px); ctx.bezierCurveTo(-1.5 * px, 3.6 * px, -0.5 * px, 1.6 * px, 1.4 * px, 3.6 * px); ctx.stroke();
-    ctx.fillStyle = '#5c8fb5'; ctx.font = `italic 600 ${0.24 * px}px system-ui, sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText("l'Oise", 2.2 * px, -2.0 * px); ctx.fillText('la Seine', -1.9 * px, 3.35 * px);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#53a56c'; ctx.font = `italic 700 ${0.24 * px}px "Saira", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText("l'Oise", 2.4 * px, -2.15 * px); ctx.fillText('la Seine', -2.1 * px, 3.45 * px);
     // pioches de cartes
-    [[-1.9, -1.9, '#f39200', '🍀', 'COUP DE BOL', -Math.PI / 4], [1.9, 1.9, '#1d70b8', '📦', 'CAISSE DU 95', -Math.PI / 4]].forEach(([x, y, col, e, t, r]) => {
-      ctx.save(); ctx.translate(x * px, y * px); ctx.rotate(r);
-      ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.05 * px;
+    [[-2.35, -2.35, '#00f177', '#01090b', '🍀', 'COUP DE BOL'], [2.35, 2.35, '#fcf2da', '#01090b', '📦', 'CAISSE DU 95']].forEach(([x, y, col, ink, e, t]) => {
+      ctx.save(); ctx.translate(x * px, y * px); ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = col; ctx.strokeStyle = '#01090b'; ctx.lineWidth = 0.04 * px;
       roundRect(ctx, -0.8 * px, -0.5 * px, 1.6 * px, 1.0 * px, 0.1 * px); ctx.fill(); ctx.stroke();
-      emoji(ctx, e, -0.13, 0.36, px); drawText(ctx, t, 0.27, 0.15, px, 1.5, 800, '#fff');
+      emoji(ctx, e, -0.13, 0.34, px); drawText(ctx, t, 0.27, 0.15, px, 1.5, 900, ink);
       ctx.restore();
     });
-    // logo
-    ctx.rotate(-0.12);
-    ctx.fillStyle = '#ffd500'; ctx.beginPath(); ctx.ellipse(0, 0, 2.55 * px, 1.25 * px, 0, 0, Math.PI * 2); ctx.fill();
-    const grd = ctx.createLinearGradient(0, -1.2 * px, 0, 1.2 * px); grd.addColorStop(0, '#2449a8'); grd.addColorStop(1, '#10265e');
-    ctx.fillStyle = grd; ctx.beginPath(); ctx.ellipse(0, 0, 2.4 * px, 1.1 * px, 0, 0, Math.PI * 2); ctx.fill();
-    drawText(ctx, "ÉDITION VAL-D'OISE", -0.6, 0.22, px, 4, 700, '#fff');
-    drawText(ctx, 'KAPITALIST', 0.02, 0.62, px, 4.4, 900, '#ffd500');
-    drawText(ctx, '— 95 —', 0.66, 0.24, px, 4, 700, '#e8eefc');
+    // logo du jeu
+    if (logo) {
+      const L = 4.3;
+      ctx.drawImage(logo, -L / 2 * px, -L / 2 * px, L * px, L * px);
+    } else drawText(ctx, 'KAPITALIST', 0, 0.8, px, 6, 900, '#fcf2da');
     ctx.restore();
 
     for (let i = 0; i < N_SPACES; i++) drawTile(ctx, i, px);
-    ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 0.04 * px; ctx.strokeRect(0, 0, size, size);
+    ctx.strokeStyle = '#01090b'; ctx.lineWidth = 0.04 * px; ctx.strokeRect(0, 0, size, size);
     ctx.strokeRect(CORNER * px, CORNER * px, (BOARD_L - 2 * CORNER) * px, (BOARD_L - 2 * CORNER) * px);
     return c;
   }
@@ -351,10 +357,10 @@ const Board3D = (() => {
     ctx.translate((x + BOARD_L / 2) * px, (z + BOARD_L / 2) * px);
     if (isCorner(i)) {
       const w = CORNER;
-      ctx.fillStyle = '#eef6ef'; ctx.fillRect(-w / 2 * px, -w / 2 * px, w * px, w * px);
-      ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 0.02 * px; ctx.strokeRect(-w / 2 * px, -w / 2 * px, w * px, w * px);
+      ctx.fillStyle = '#f3e7c8'; ctx.fillRect(-w / 2 * px, -w / 2 * px, w * px, w * px);
+      ctx.strokeStyle = '#01090b'; ctx.lineWidth = 0.02 * px; ctx.strokeRect(-w / 2 * px, -w / 2 * px, w * px, w * px);
       if (sp.type === 'jail') {
-        ctx.fillStyle = '#f7a35c'; ctx.fillRect(-0.35 * px, -0.8 * px, 1.15 * px, 1.15 * px);
+        ctx.fillStyle = '#53a56c'; ctx.fillRect(-0.35 * px, -0.8 * px, 1.15 * px, 1.15 * px);
         ctx.strokeRect(-0.35 * px, -0.8 * px, 1.15 * px, 1.15 * px);
         ctx.save(); ctx.translate(0.22 * px, -0.22 * px); ctx.rotate(-Math.PI / 4);
         drawText(ctx, 'PRISON', 0.32, 0.17, px, 1.2, 900);
@@ -366,7 +372,7 @@ const Board3D = (() => {
         ctx.rotate(rot);
         if (sp.type === 'go') {
           drawText(ctx, `Recevez ${GO_SALARY} € en passant`, -0.45, 0.13, px, 1.6, 600);
-          drawText(ctx, 'DÉPART', 0.02, 0.36, px, 2, 900, '#c62828');
+          drawText(ctx, 'DÉPART', 0.02, 0.36, px, 2, 900, '#00a85a');
           emoji(ctx, '⬅️', 0.5, 0.4, px);
         } else if (sp.type === 'parking') {
           emoji(ctx, '🅿️', -0.3, 0.55, px); drawText(ctx, 'PARKING', 0.25, 0.24, px, 2, 900); drawText(ctx, 'gratuit', 0.5, 0.15, px, 2, 500);
@@ -379,17 +385,17 @@ const Board3D = (() => {
     }
     ctx.rotate([0, Math.PI / 2, Math.PI, -Math.PI / 2][sideIdx(i)]);
     const w = 1, d = CORNER;
-    ctx.fillStyle = '#fbfaf3'; ctx.fillRect(-w / 2 * px, -d / 2 * px, w * px, d * px);
+    ctx.fillStyle = '#fcf2da'; ctx.fillRect(-w / 2 * px, -d / 2 * px, w * px, d * px);
     if (sp.type === 'prop') ctx.fillStyle = GROUPS[sp.group].color, ctx.fillRect(-w / 2 * px, -d / 2 * px, w * px, 0.38 * px);
-    ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 0.02 * px; ctx.strokeRect(-w / 2 * px, -d / 2 * px, w * px, d * px);
+    ctx.strokeStyle = '#01090b'; ctx.lineWidth = 0.02 * px; ctx.strokeRect(-w / 2 * px, -d / 2 * px, w * px, d * px);
     if (sp.type === 'prop') ctx.beginPath(), ctx.moveTo(-w / 2 * px, (-d / 2 + 0.38) * px), ctx.lineTo(w / 2 * px, (-d / 2 + 0.38) * px), ctx.stroke();
     const name = sp.name.toUpperCase();
     switch (sp.type) {
       case 'prop': drawText(ctx, name, -0.12, 0.13, px, 0.9); drawText(ctx, fmt(sp.price), 0.6, 0.13, px, 0.9, 500); break;
       case 'station': drawText(ctx, name, -0.5, 0.11, px, 0.92); emoji(ctx, '🚆', 0.12, 0.38, px); drawText(ctx, fmt(sp.price), 0.6, 0.13, px, 0.9, 500); break;
       case 'utility': drawText(ctx, name, -0.5, 0.12, px, 0.9); emoji(ctx, sp.icon, 0.1, 0.4, px); drawText(ctx, fmt(sp.price), 0.6, 0.13, px, 0.9, 500); break;
-      case 'chance': drawText(ctx, name, -0.45, 0.14, px, 0.9, 800, '#c86f00'); emoji(ctx, '🍀', 0.25, 0.48, px); break;
-      case 'chest': drawText(ctx, name, -0.45, 0.14, px, 0.9, 800, '#1d70b8'); emoji(ctx, '📦', 0.25, 0.48, px); break;
+      case 'chance': drawText(ctx, name, -0.45, 0.14, px, 0.9, 900, '#00a85a'); emoji(ctx, '🍀', 0.25, 0.48, px); break;
+      case 'chest': drawText(ctx, name, -0.45, 0.14, px, 0.9, 900, '#3d7a52'); emoji(ctx, '📦', 0.25, 0.48, px); break;
       case 'tax': drawText(ctx, name, -0.5, 0.13, px, 0.9); emoji(ctx, '💸', 0.1, 0.4, px); drawText(ctx, `Payez ${fmt(sp.amount)}`, 0.6, 0.12, px, 0.9, 500); break;
     }
     ctx.restore();
@@ -505,6 +511,7 @@ const Board3D = (() => {
 
   function loop(now) {
     raf = requestAnimationFrame(loop);
+    if (paused && !tweens.size) return;
     let need = dirty;
     if (tweens.size) { tweens.forEach(t => t.step(now)); need = true; }
     if (q.live && SET.anim && animators.size) { animators.forEach(a => a(now)); need = true; }
@@ -570,7 +577,7 @@ const Board3D = (() => {
   /* ---------------------------- construction ---------------------------- */
   function buildScene() {
     scene = new T.Scene();
-    scene.background = new T.Color('#173226');
+    scene.background = new T.Color('#01090b');
     camera = new T.PerspectiveCamera(38, 1, 0.1, 200);
 
     scene.add(new T.HemisphereLight('#ffffff', '#4a5e50', q.standard ? 1.1 : 1.3));
@@ -585,9 +592,9 @@ const Board3D = (() => {
     scene.add(sun);
 
     // table + plateau
-    const table = flat(60, 60, '#1f4433', 0, -0.16, 0); table.receiveShadow = q.shadows; scene.add(table);
-    const base = box(BOARD_L + 0.3, 0.3, BOARD_L + 0.3, '#7a4a28', 0, -0.15, 0); base.receiveShadow = true; base.castShadow = q.shadows; scene.add(base);
-    boardTexture = new T.CanvasTexture(drawBoardTexture(q.tex));
+    const table = flat(60, 60, '#03130d', 0, -0.16, 0); table.receiveShadow = q.shadows; scene.add(table);
+    const base = box(BOARD_L + 0.3, 0.3, BOARD_L + 0.3, '#1d5c3a', 0, -0.15, 0); base.receiveShadow = true; base.castShadow = q.shadows; scene.add(base);
+    boardTexture = new T.CanvasTexture(drawBoardTexture(q.tex, logoImg));
     boardTexture.colorSpace = T.SRGBColorSpace;
     boardTexture.anisotropy = q.standard ? renderer.capabilities.getMaxAnisotropy() : 1;
     disposables.push(boardTexture);
@@ -639,6 +646,9 @@ const Board3D = (() => {
   return {
     is3D: true,
     async init(el, qualityName) {
+      // police et logo doivent être chargés avant de dessiner le plateau
+      try { await Promise.all([document.fonts.load('700 20px Saira'), document.fonts.load('italic 900 20px Saira')]); } catch (e) { /* police de secours */ }
+      logoImg = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'img/logo.webp'; });
       T = window.THREE;
       q = QUALITY[qualityName];
       container = el;
@@ -697,12 +707,8 @@ const Board3D = (() => {
       await hop(t.obj, from, tokenSpot(pid, to, to === JAIL_POS), stepMs(1) * 4, 2.2);
       shown[pid] = to;
     },
-    setAttract(on) {
-      if (!controls) return;
-      controls.autoRotate = !!on && SET.anim;
-      controls.autoRotateSpeed = 0.5;
-      dirty = true;
-    },
+    // le plateau ne se redessine plus quand le menu le recouvre (économise la batterie)
+    setPaused(on) { paused = !!on; dirty = true; },
     resetView: () => moveCamera(false),
     topView: () => moveCamera(true),
     dispose() {

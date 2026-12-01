@@ -1,4 +1,6 @@
-# 🎲 Kapitalist — Édition Val-d'Oise
+<p align="center"><img src="public/img/logo-512.png" alt="Kapitalist" width="260"></p>
+
+# Kapitalist — Édition Val-d'Oise
 
 Un jeu de plateau d'achat de propriétés **en 3D** avec les villes du Val-d'Oise (95), jouable dans le navigateur,
 avec **comptes joueurs**, **liste d'amis** et statistiques.
@@ -16,7 +18,9 @@ Les propriétés les plus chères sont **La Collégiale** (350 €) et **Poinca*
   un ordinateur prend sa place.
 - Plateau 3D de 44 cases : 25 villes du 95, 4 gares, 2 services publics, un **monument en 3D** par ville.
 - Animations (dés, pions, cartes), **enchères**, échanges, maisons, hôtels, hypothèques, prison, faillite.
-- **Paramètres** : qualité graphique Élevée / Moyenne / Basse / Plateau 2D, animations, vitesse des ordinateurs.
+- **Musique d'ambiance détente** et bruitages (dés, achats, cartes…), générés en direct dans le navigateur :
+  aucun fichier audio, aucun droit d'auteur. Volume réglable dans les paramètres, bouton 🔊 sur le plateau.
+- **Paramètres** accessibles à tout moment, même en pleine partie (⚙️ sur le plateau) : qualité graphique Élevée / Moyenne / Basse / Plateau 2D, animations, vitesse des ordinateurs.
 
 ## Héberger sur Render
 

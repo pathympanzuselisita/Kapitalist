@@ -61,7 +61,7 @@ function autoQuality() {
 }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SET)); } catch (e) { /* ignoré */ } }
-const SET = Object.assign({ quality: null, anim: true, animSpeed: 'normale', botSpeed: 'normale' }, loadSettings());
+const SET = Object.assign({ quality: null, anim: true, animSpeed: 'normale', botSpeed: 'normale', music: 40, sfx: 60, muted: false }, loadSettings());
 if (!QUALITY[SET.quality]) SET.quality = autoQuality();
 if (new URLSearchParams(location.search).has('rapide')) { SET.botSpeed = 'rapide'; SET.animSpeed = 'rapide'; }
 
@@ -278,6 +278,7 @@ function buy() {
   p.money -= sp.price;
   S.props[i].owner = p.id;
   log(`🏷️ ${p.name} achète ${sp.name} pour ${fmt(sp.price)}.`);
+  fx({ t: 'sound', name: 'buy' });
   S.phase = 'moving';
   finish();
 }
@@ -336,6 +337,7 @@ function endAuction() {
     w.money -= A.bid;
     S.props[A.i].owner = w.id;
     log(`🏷️ ${w.name} remporte ${sp.name} aux enchères pour ${fmt(A.bid)} !`);
+    fx({ t: 'sound', name: 'buy' });
   } else log(`Personne n'a enchéri : ${sp.name} reste à vendre.`);
   S.auction = null;
   S.phase = 'moving';
@@ -695,7 +697,7 @@ async function resetRenderer() {
     toast('Le plateau 3D n\'est pas disponible sur cet appareil : affichage en 2D.');
   }
   $('#view-btns').hidden = !R.is3D;
-  if (R.setAttract) R.setAttract(Menu.isOpen());
+  if (R.setPaused) R.setPaused(Menu.isOpen());
   if (S) R.sync();
 }
 
@@ -704,8 +706,18 @@ function render() {
   if (busy) return;
   if (Net.active && Net.isHost()) Net.pushState(FX.slice());
   if (FX.length && SET.anim && R) { playFX(); return; }
+  FX.forEach(e => { if (e.t === 'sound') Sound.sfx(e.name); else if (e.t === 'dice') Sound.sfx('dice'); });
   FX.length = 0;
   fullRender();
+}
+
+let lastTurnSound = '';
+function turnSounds() {
+  if (S.phase === 'gameover') { if (lastTurnSound !== 'end') Sound.sfx('win'); lastTurnSound = 'end'; return; }
+  const a = actor();
+  const key = `${S.turn}:${S.phase === 'auction' ? 'a' + (S.auction && S.auction.idx) : ''}`;
+  if (key !== lastTurnSound && localHuman(a) && (S.phase === 'roll' || S.phase === 'auction')) Sound.sfx('turn');
+  lastTurnSound = key;
 }
 
 function fullRender() {
@@ -713,6 +725,8 @@ function fullRender() {
   renderPlayers(); renderControls(); renderLog();
   if (!Net.active || Net.isHost()) save();
   scheduleBot();
+  Sound.setInGame(S.phase !== 'gameover' && !Menu.isOpen());
+  turnSounds();
   if (Net.active) { Net.showPrivate(); Net.notifyTurn(); if (Net.isHost()) Net.drainHost(); else Net.pump(); }
 }
 
@@ -724,9 +738,10 @@ async function playFX() {
       const e = FX.shift();
       if (e.t === 'dice') await showDice(e.d);
       else if (e.t === 'walk') await R.walk(e.pid, e.path);
-      else if (e.t === 'jump') await R.jump(e.pid, e.to);
+      else if (e.t === 'jump') { Sound.sfx(e.to === JAIL_POS ? 'jail' : 'card'); await R.jump(e.pid, e.to); }
       else if (e.t === 'card') await showCard(e.type, e.text, !localHuman(S.players[e.pid]));
-      else if (e.t === 'money') floatMoney(e.pid, e.amount);
+      else if (e.t === 'money') { Sound.sfx(e.amount < 0 ? 'pay' : 'coin'); floatMoney(e.pid, e.amount); }
+      else if (e.t === 'sound') Sound.sfx(e.name);
     }
   } catch (err) { console.error(err); FX.length = 0; }
   busy = false;
@@ -740,6 +755,7 @@ const faceHtml = v => `<div class="face f${v}">${[...Array(9)].map((_, k) => `<s
 const cubeHtml = () => `<div class="cube">${[1, 2, 3, 4, 5, 6].map(faceHtml).join('')}</div>`;
 
 async function showDice(d) {
+  Sound.sfx('dice');
   const layer = $('#fx-layer');
   const wrap = document.createElement('div');
   wrap.className = 'dice-fx';
@@ -763,6 +779,7 @@ async function showDice(d) {
 
 /* --- Carte qui se retourne --- */
 function showCard(type, text, auto) {
+  Sound.sfx('card');
   return new Promise(res => {
     const layer = $('#fx-layer');
     const el = document.createElement('div');
@@ -996,6 +1013,10 @@ function showSettings() {
   openModal(`<h2>⚙️ Paramètres</h2>
     <h3>Graphismes</h3>
     <div class="opts">${Object.entries(QUALITY).map(([k, v]) => radio('quality', k, v.label, v.desc)).join('')}</div>
+    <h3>Son</h3>
+    <label class="slider"><span>🎵 Musique d'ambiance</span><input type="range" id="set-music" min="0" max="100" step="5" value="${SET.music}"><output>${SET.music} %</output></label>
+    <label class="slider"><span>🔔 Effets sonores</span><input type="range" id="set-sfx" min="0" max="100" step="5" value="${SET.sfx}"><output>${SET.sfx} %</output></label>
+    <label class="opt"><input type="checkbox" id="set-muted" ${SET.muted ? 'checked' : ''}><span><b>Couper tous les sons</b></span></label>
     <h3>Animations</h3>
     <label class="opt"><input type="checkbox" id="set-anim" ${SET.anim ? 'checked' : ''}><span><b>Activer les animations</b><small>Dés, déplacements des pions, cartes, monuments animés</small></span></label>
     <div class="opts row2">${radio('animSpeed', 'normale', 'Vitesse normale')}${radio('animSpeed', 'rapide', 'Rapide')}</div>
@@ -1004,6 +1025,22 @@ function showSettings() {
     <p class="muted small">Si le jeu rame, choisissez « Basse » ou « Plateau 2D » et désactivez les animations.</p>
     <div class="row end"><button class="btn alt" data-act="close">Annuler</button><button class="btn ok" data-act="savesettings">Enregistrer</button></div>`);
 }
+
+// les réglages du son s'appliquent immédiatement
+document.addEventListener('input', e => {
+  const id = e.target.id;
+  if (id !== 'set-music' && id !== 'set-sfx') return;
+  SET[id === 'set-music' ? 'music' : 'sfx'] = +e.target.value;
+  e.target.nextElementSibling.textContent = `${e.target.value} %`;
+  saveSettings(); Sound.refresh();
+  if (id === 'set-sfx') Sound.sfx('coin');
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'set-muted') return;
+  SET.muted = e.target.checked; saveSettings(); Sound.refresh(); updateSoundBtn();
+});
+function updateSoundBtn() { const b = $('#btn-sound'); if (b) b.textContent = SET.muted || !SET.music ? '🔇' : '🔊'; }
+function toggleMute() { SET.muted = !SET.muted; saveSettings(); Sound.refresh(); updateSoundBtn(); toast(SET.muted ? 'Son coupé' : 'Son activé'); }
 
 async function applySettings() {
   const pick = n => (document.querySelector(`input[name="${n}"]:checked`) || {}).value;
@@ -1050,6 +1087,7 @@ const ACTIONS = {
   newgame: () => Menu.open('newgame'),
   close: closeModal,
   resetview: () => R && R.resetView && R.resetView(),
+  mute: toggleMute,
   topview: () => R && R.topView && R.topView(),
 };
 
@@ -1094,5 +1132,6 @@ document.addEventListener('keydown', e => {
 
 /* =============================== DÉMARRAGE =============================== */
 Object.assign(ACTIONS, Menu.actions, Net.actions);
+updateSoundBtn();
 resetRenderer();
 initAccounts().then(() => { Net.connect(); Menu.open('home'); });

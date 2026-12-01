@@ -51,7 +51,7 @@ const Board2D = (() => {
       const lm = LANDMARKS[i];
       h += `<div class="${cls}" style="${style}" data-i="${i}" title="${esc(sp.name)}${lm ? ' — ' + esc(lm.name) : ''}">${inner}</div>`;
     });
-    h += `<div id="center2d"><div class="logo"><span class="l1">Édition Val-d'Oise</span><span class="l2">Kapitalist</span><span class="l3">— 95 —</span></div></div>`;
+    h += `<div id="center2d"><img class="logo2d" src="img/logo.webp" alt="Kapitalist"></div>`;
     el.innerHTML = h;
   }
 

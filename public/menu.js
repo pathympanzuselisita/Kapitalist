@@ -19,13 +19,16 @@ const Menu = (() => {
     el.hidden = false;
     closeModal();
     go(s);
-    if (R && R.setAttract) R.setAttract(true);
+    if (R && R.setPaused) R.setPaused(true);
+    Sound.setInGame(false);
+    document.body.classList.add('in-menu');
     Accounts.refresh().then(() => { if (isOpen()) draw(); });
   }
   function hide() {
     if (!el) return;
     el.hidden = true;
-    if (R && R.setAttract) R.setAttract(false);
+    if (R && R.setPaused) R.setPaused(false);
+    document.body.classList.remove('in-menu');
     if (S) render();
   }
   function go(s) {
@@ -43,7 +46,7 @@ const Menu = (() => {
     const title = { home: '', auth: 'Compte', profile: 'Mon profil', friends: 'Mes amis', newgame: 'Nouvelle partie', lobby: 'Salon en ligne' }[screen];
     panel.innerHTML = `
       <div class="m-head">${back}
-        <div class="m-logo"><small>Édition Val-d'Oise</small><b>KAPITALIST</b></div>
+        <div class="m-logo ${screen === 'home' ? 'big' : ''}"><img src="img/logo.webp" alt="Kapitalist"><small>Édition Val-d'Oise</small></div>
         ${title ? `<h2 class="m-title">${title}</h2>` : ''}
       </div>
       <div class="m-body">${msgHtml()}${SCREENS[screen]()}</div>`;

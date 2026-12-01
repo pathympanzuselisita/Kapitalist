@@ -312,7 +312,7 @@ const Menu = (() => {
     'm-go': s => { msg = null; go(s); },
     'm-tab': t => { authTab = t; msg = null; draw(); },
     'm-pgu': async () => { // vers le launcher PGU, qui renvoie ici avec un badge signé
-      let url = 'https://pgu-launcher.netlify.app';
+      let url = 'https://pathysgaminguniverse.netlify.app';
       try { url = (await Accounts.pguConfig()).url; } catch (e) { /* adresse par défaut */ }
       location.href = `${url}/?connect=kapitalist`;
     },

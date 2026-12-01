@@ -77,7 +77,7 @@ Le launcher ouvre Kapitalist avec un badge signé (`#pgu=…`) ; le serveur le v
 du launcher sur `/api/public-key`) puis connecte le joueur à son compte Kapitalist, créé au premier passage
 avec le pseudo et la photo du profil PGU. Les amis, statistiques et parties restent propres à Kapitalist.
 
-- Variable d'environnement facultative : `PGU_URL` (adresse du launcher, par défaut `https://pgu-launcher.netlify.app`).
+- Variable d'environnement facultative : `PGU_URL` (adresse du launcher, par défaut `https://pathysgaminguniverse.netlify.app`).
 - `/api/signup`, `/api/login`, le changement de pseudo et de mot de passe répondent maintenant « 410 ».
 - Supprimer son compte : confirmation en retapant son pseudo.
 - Sans serveur (mode local), les comptes dans le navigateur fonctionnent comme avant.

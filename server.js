@@ -63,6 +63,7 @@ alter table users add column if not exists photo_v integer not null default 0;
 alter table users add column if not exists pgu_id text;
 alter table users add column if not exists pgu_av integer not null default 0;
 create unique index if not exists users_pgu on users(pgu_id);
+alter table friendships add column if not exists via_pgu boolean not null default false;
 `;
 
 /* ------------------------------- outils ------------------------------- */
@@ -206,6 +207,20 @@ app.post('/api/pgu-login', route(async (req, res) => {
   if (c.av && c.av !== u.pgu_av) { // photo du profil PGU, recopiée quand elle change
     const a = await pgu.fetchAvatar(c.avatar).catch(() => null);
     if (a) await db.query('update users set photo = $1, photo_type = $2, photo_v = photo_v + 1, pgu_av = $3 where id = $4', [a.buf, a.type, c.av, u.id]);
+  } else if (!c.av && u.pgu_av) { // photo retirée sur PGU
+    await db.query('update users set photo = null, photo_type = null, photo_v = photo_v + 1, pgu_av = 0 where id = $1', [u.id]);
+  }
+  // Amis PGU : ceux qui ont déjà un compte Kapitalist deviennent amis ici (et les amitiés PGU retirées disparaissent)
+  if (Array.isArray(c.friends)) {
+    const ids = c.friends.filter(x => typeof x === 'string' && x.length <= 64).slice(0, 300);
+    const { rows: mates } = await db.query('select id from users where pgu_id = any($1::text[]) and id <> $2', [ids, u.id]);
+    for (const m of mates) {
+      const { rowCount } = await db.query(`update friendships set status = 'friends', via_pgu = true where (a = $1 and b = $2) or (a = $2 and b = $1)`, [u.id, m.id]);
+      if (!rowCount) await db.query(`insert into friendships (a, b, status, via_pgu) values ($1, $2, 'friends', true) on conflict do nothing`, [u.id, m.id]);
+    }
+    await db.query(`delete from friendships f using users o
+      where f.via_pgu and (f.a = $1 or f.b = $1) and o.id = case when f.a = $1 then f.b else f.a end
+        and (o.pgu_id is null or not (o.pgu_id = any($2::text[])))`, [u.id, ids]);
   }
   await startSession(res, u.id);
   await sendMe(res, u.id);

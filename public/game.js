@@ -61,7 +61,7 @@ function autoQuality() {
 }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SET)); } catch (e) { /* ignoré */ } }
-const SET = Object.assign({ quality: null, anim: true, animSpeed: 'normale', botSpeed: 'normale', music: 40, sfx: 60, muted: false }, loadSettings());
+const SET = Object.assign({ quality: null, anim: true, animSpeed: 'normale', botSpeed: 'normale', music: 40, sfx: 60, muted: false, camFollow: true }, loadSettings());
 if (!QUALITY[SET.quality]) SET.quality = autoQuality();
 if (new URLSearchParams(location.search).has('rapide')) { SET.botSpeed = 'rapide'; SET.animSpeed = 'rapide'; }
 
@@ -776,7 +776,13 @@ function loadThree() {
   return threeLoading;
 }
 
-async function resetRenderer() {
+// Les (re)chargements du plateau s'enchaînent l'un après l'autre, jamais en même temps
+let resetChain = Promise.resolve();
+function resetRenderer() {
+  resetChain = resetChain.then(doResetRenderer, doResetRenderer);
+  return resetChain;
+}
+async function doResetRenderer() {
   const el = $('#board');
   if (R) R.dispose();
   R = null;
@@ -788,16 +794,18 @@ async function resetRenderer() {
     el.innerHTML = '';
     if (!use3D) toast('La 3D n\'a pas pu être chargée : affichage en 2D.');
   }
+  // le plateau n'est utilisé (R) qu'une fois complètement prêt
+  let next = use3D ? Board3D : Board2D;
   try {
-    R = use3D ? Board3D : Board2D;
-    await R.init(el, SET.quality);
+    await next.init(el, SET.quality);
   } catch (e) {
     console.warn(e);
-    if (R) try { R.dispose(); } catch (e2) { /* ignoré */ }
+    try { next.dispose(); } catch (e2) { /* ignoré */ }
     el.innerHTML = '';
-    R = Board2D; await R.init(el);
+    next = Board2D; await next.init(el);
     toast('Le plateau 3D n\'est pas disponible sur cet appareil : affichage en 2D.');
   }
+  R = next;
   $('#view-btns').hidden = !R.is3D;
   if (R.setCinematic) R.setCinematic(document.body.classList.contains('in-menu'));
   if (S) R.sync();
@@ -824,6 +832,7 @@ function turnSounds() {
 
 function fullRender() {
   if (R) R.sync();
+  if (R && R.follow) R.follow(S.phase === 'gameover' ? S.winner : S.turn);
   renderPlayers(); renderControls(); renderLog();
   if (!Net.active || Net.isHost()) save();
   scheduleBot();
@@ -839,8 +848,8 @@ async function playFX() {
     while (FX.length) {
       const e = FX.shift();
       if (e.t === 'dice') await showDice(e.d);
-      else if (e.t === 'walk') await R.walk(e.pid, e.path);
-      else if (e.t === 'jump') { Sound.sfx(e.to === JAIL_POS ? 'jail' : 'card'); await R.jump(e.pid, e.to); }
+      else if (e.t === 'walk') { if (R.follow) R.follow(e.pid); await R.walk(e.pid, e.path); }
+      else if (e.t === 'jump') { if (R.follow) R.follow(e.pid); Sound.sfx(e.to === JAIL_POS ? 'jail' : 'card'); await R.jump(e.pid, e.to); }
       else if (e.t === 'card') await showCard(e.type, e.text, !localHuman(S.players[e.pid]));
       else if (e.t === 'money') { Sound.sfx(e.amount < 0 ? 'pay' : 'cash'); floatMoney(e.pid, e.amount, e.reason); bumpMoney(e.pid, e.amount); await sleep(SET.animSpeed === 'rapide' ? 220 : 420); }
       else if (e.t === 'sound') Sound.sfx(e.name);
@@ -1193,6 +1202,8 @@ function showSettings() {
   openModal(`<h2>⚙️ Paramètres</h2>
     <h3>Graphismes</h3>
     <div class="opts">${Object.entries(QUALITY).map(([k, v]) => radio('quality', k, v.label, v.desc)).join('')}</div>
+    <h3>Caméra</h3>
+    <label class="opt"><input type="checkbox" id="set-follow" ${SET.camFollow ? 'checked' : ''}><span><b>Suivre le pion du joueur actif</b><small>La caméra se centre sur le joueur dont c'est le tour et l'accompagne pendant ses déplacements</small></span></label>
     <h3>Son</h3>
     <label class="slider"><span>🎵 Musique d'ambiance</span><input type="range" id="set-music" min="0" max="100" step="5" value="${SET.music}"><output>${SET.music} %</output></label>
     <label class="slider"><span>🔔 Effets sonores</span><input type="range" id="set-sfx" min="0" max="100" step="5" value="${SET.sfx}"><output>${SET.sfx} %</output></label>
@@ -1220,6 +1231,7 @@ document.addEventListener('change', e => {
   SET.muted = e.target.checked; saveSettings(); Sound.refresh(); updateSoundBtn();
 });
 function updateSoundBtn() { const b = $('#btn-sound'); if (b) b.textContent = SET.muted || !SET.music ? '🔇' : '🔊'; }
+function updateFollowBtn() { const b = $('#btn-follow'); if (b) { b.classList.toggle('on', !!SET.camFollow); b.title = SET.camFollow ? 'La caméra suit le joueur actif (cliquer pour arrêter)' : 'Suivre le pion du joueur actif'; } }
 function toggleMute() { SET.muted = !SET.muted; saveSettings(); Sound.refresh(); updateSoundBtn(); toast(SET.muted ? 'Son coupé' : 'Son activé'); }
 
 async function applySettings() {
@@ -1229,6 +1241,8 @@ async function applySettings() {
   SET.animSpeed = pick('animSpeed') || SET.animSpeed;
   SET.botSpeed = pick('botSpeed') || SET.botSpeed;
   SET.anim = $('#set-anim').checked;
+  if ($('#set-follow') && $('#set-follow').checked !== !!SET.camFollow && R && R.setFollow) { R.setFollow($('#set-follow').checked); updateFollowBtn(); }
+  if ($('#set-follow')) SET.camFollow = $('#set-follow').checked;
   saveSettings();
   closeModal();
   if (SET.quality !== oldQ && !busy) await resetRenderer();
@@ -1271,6 +1285,7 @@ const ACTIONS = {
   close: closeModal,
   resetview: () => R && R.resetView && R.resetView(),
   mute: toggleMute,
+  follow: () => { if (R && R.setFollow) { R.setFollow(!SET.camFollow); saveSettings(); updateFollowBtn(); if (S) R.follow(S.turn); } },
   topview: () => R && R.topView && R.topView(),
 };
 
@@ -1315,5 +1330,6 @@ document.addEventListener('keydown', e => {
 /* =============================== DÉMARRAGE =============================== */
 Object.assign(ACTIONS, Menu.actions, Net.actions);
 updateSoundBtn();
+updateFollowBtn();
 resetRenderer();
 initAccounts().then(() => { Net.connect(); Menu.splash(); });

@@ -969,3 +969,4 @@ body.in-menu { overflow: hidden; }
 .tsum.neutral .ts-side b { font-size: 18px; color: var(--cream); }
 .ts-arrow { font-size: 22px; color: var(--neon); }
 .tnote { background: #10201a; color: var(--cream); border: 1px solid var(--line); }
+#view-btns .btn.on { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 12px #00f17755; }

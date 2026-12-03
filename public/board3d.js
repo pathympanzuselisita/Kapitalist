@@ -14,6 +14,8 @@ const Board3D = (() => {
   let T, q, container, renderer, scene, camera, controls, ro, raf = 0;
   let dirty = true, logoImg = null;
   let cinematic = false, cineT = 0, lastNow = 0;
+  let followPid = -1, zoomOnFollow = false;  // caméra qui suit le pion du joueur actif
+  const followWant = { v: null };
   let boardTexture;
   const tweens = new Set();
   const animators = new Set();
@@ -532,7 +534,10 @@ const Board3D = (() => {
     if (tweens.size) { tweens.forEach(t => t.step(now)); need = true; }
     if (q.live && SET.anim && animators.size) { animators.forEach(a => a(now)); need = true; }
     if (cinematic) { if (q.live && SET.anim) cineT += dt; cineShot(); need = need || q.live; }
-    else if (controls.update()) need = true;
+    else {
+      if (followStep(dt)) need = true;
+      if (controls.update()) need = true;
+    }
     if (need) { renderer.render(scene, camera); dirty = false; }
   }
 
@@ -548,6 +553,30 @@ const Board3D = (() => {
     const aspect = container.clientWidth / Math.max(1, container.clientHeight);
     const k = aspect > 1.15 ? 2.4 : 0;
     camera.lookAt(new T.Vector3(0, 0.4, 0).addScaledVector(right, -k));
+  }
+
+  // Suivi du pion : la cible de la caméra glisse vers le pion, la caméra garde son angle et son zoom
+  function followStep(dt) {
+    if (!SET.camFollow || followPid < 0 || !tokens[followPid] || !tokens[followPid].obj.visible) return false;
+    const p = tokens[followPid].obj.position;
+    if (!followWant.v) followWant.v = new T.Vector3();
+    followWant.v.set(p.x * 0.62, 0, p.z * 0.62 + 0.3); // le pion, légèrement ramené vers le centre du plateau
+    const k = SET.anim ? 1 - Math.exp(-dt * 4) : 1;
+    const delta = followWant.v.sub(controls.target).multiplyScalar(k);
+    if (delta.lengthSq() < 1e-7 && !zoomOnFollow) return false;
+    controls.target.add(delta); camera.position.add(delta);
+    if (zoomOnFollow) { // on se rapproche une fois, puis le joueur garde son zoom
+      const off = camera.position.clone().sub(controls.target);
+      const want = followDistance();
+      const d = off.length() + (want - off.length()) * (SET.anim ? 1 - Math.exp(-dt * 3) : 1);
+      camera.position.copy(controls.target).add(off.setLength(d));
+      if (Math.abs(d - want) < 0.05) zoomOnFollow = false;
+    }
+    return true;
+  }
+  function followDistance() {
+    const a = container.clientWidth / Math.max(1, container.clientHeight);
+    return 11.5 * Math.max(1, 1.05 / a);
   }
 
   function defaultCam(top = false) {
@@ -714,7 +743,7 @@ const Board3D = (() => {
       raf = requestAnimationFrame(loop);
     },
     sync() {
-      if (!S) return;
+      if (!S || !scene) return;
       S.players.forEach(p => {
         if (!tokens[p.id]) tokens[p.id] = makeToken(p);
         const t = tokens[p.id];
@@ -748,11 +777,19 @@ const Board3D = (() => {
       if (!controls || cinematic === !!on) return;
       cinematic = !!on;
       controls.enabled = !cinematic;
-      if (!cinematic) { camera.position.copy(defaultCam()); controls.target.set(0, 0, 0.8); camera.lookAt(controls.target); controls.update(); }
+      if (!cinematic) { camera.position.copy(defaultCam()); controls.target.set(0, 0, 0.8); camera.lookAt(controls.target); controls.update(); zoomOnFollow = !!SET.camFollow; }
       dirty = true;
     },
-    resetView: () => moveCamera(false),
-    topView: () => moveCamera(true),
+    // le joueur dont c'est le tour (appelé à chaque changement de tour et pendant les déplacements)
+    follow(pid) {
+      if (pid !== followPid) { followPid = pid; if (SET.camFollow) zoomOnFollow = true; dirty = true; }
+    },
+    setFollow(on) {
+      SET.camFollow = !!on;
+      if (on) { zoomOnFollow = true; dirty = true; } else moveCamera(false);
+    },
+    resetView: () => { SET.camFollow = false; saveSettings(); updateFollowBtn(); return moveCamera(false); },
+    topView: () => { SET.camFollow = false; saveSettings(); updateFollowBtn(); return moveCamera(true); },
     dispose() {
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect();

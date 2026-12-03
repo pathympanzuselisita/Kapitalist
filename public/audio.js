@@ -2,31 +2,40 @@
 /* =====================================================================
    KAPITALIST — musique d'ambiance et bruitages.
    Tout est généré en direct avec la Web Audio API : pas de fichier audio,
-   pas de droits d'auteur. Musique « funk » à 100 BPM : basse slappée,
-   clavinet wah, guitare grattée, cuivres et batterie syncopée.
+   pas de droits d'auteur. Style inspiré des génériques de dessins animés
+   des années 2000 : pop RnB / hip-hop entraînante, couplet « rappé » puis
+   refrain accrocheur qui revient. Mélodie originale (98 BPM).
    ===================================================================== */
 const Sound = (() => {
   let ctx = null, master, musicBus, sfxBus, reverb, delay;
   let playing = false, timer = null, step = 0, nextTime = 0, bar = 0;
   let wantMusic = false;
 
-  const BPM = 100;
+  const BPM = 98;
   const STEP = 60 / BPM / 4;          // double-croche
-  const SWING = 0.12;                 // léger swing sur les contretemps
+  const SWING = 0.2;                  // balancement hip-hop
   const midi = n => 440 * Math.pow(2, (n - 69) / 12);
-  // Grille de 8 mesures : Mi m9 (2) – La 13 (2) – Mi m9 (2) – Sol maj7 – La 13
+  // Accords (la mineur) : Am9 – Dm9 – G13 – Cmaj9
   const CHORDS = [
-    { root: 40, notes: [55, 59, 62, 66], minor: true },   // Em9
-    { root: 45, notes: [55, 61, 66, 71], minor: false },  // A13
-    { root: 43, notes: [54, 57, 59, 62], minor: false },  // Gmaj7
+    { root: 45, notes: [57, 60, 64, 67, 71] },  // Am9
+    { root: 38, notes: [53, 57, 60, 64] },      // Dm9
+    { root: 43, notes: [53, 59, 64, 65] },      // G13
+    { root: 36, notes: [52, 55, 59, 62] },      // Cmaj9
   ];
-  const GRID = [0, 0, 1, 1, 0, 0, 2, 1];
-  // Basse (décalages en demi-tons depuis la fondamentale, null = silence, 'g' = note fantôme)
-  const BASS_MIN = [0, null, 12, 0, null, 'g', 0, 3, null, 5, null, 7, 12, null, 10, 7];
-  const BASS_DOM = [0, null, 12, 0, null, 'g', 0, 7, null, 9, null, 10, 12, null, 9, 7];
-  const CLAV = [0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1];
-  const KICK_A = [0, 6, 10], KICK_B = [0, 3, 10];
-  const LEAD = [76, 79, 81, 83, 86, 88]; // pentatonique de mi mineur
+  // Structure (en mesures) : intro 2 · couplet 8 · refrain 8 · pont 2  → 20 mesures
+  const SECTION = b => { const m = b % 20; return m < 2 ? 'intro' : m < 10 ? 'verse' : m < 18 ? 'chorus' : 'bridge'; };
+  const VERSE_GRID = [0, 0, 1, 1, 0, 0, 1, 2];
+  const CHORUS_GRID = [0, 1, 2, 3, 0, 1, 2, 3];
+  // Basse RnB (décalage depuis la fondamentale, null = silence)
+  const BASS_VERSE = [0, null, null, 0, null, null, 7, null, 12, null, 10, null, 7, null, 3, 5];
+  const BASS_CHORUS = [0, null, 12, 0, null, 0, 7, null, 0, null, 12, 10, null, 7, 5, 3];
+  // Refrain : motif original question/réponse (pentatonique de la mineur), 2 mesures
+  const HOOK = [
+    [[0, 76], [3, 76], [6, 79], [8, 81], [11, 79], [14, 76]],
+    [[0, 79], [2, 81], [4, 84], [8, 81], [10, 79], [12, 76]],
+  ];
+  const LEAD = [69, 72, 74, 76, 79, 81]; // pentatonique de la mineur
+  const CLAV_CHORUS = [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0];
   let seed = 7;
   const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -134,51 +143,113 @@ const Sound = (() => {
     o.connect(og); og.connect(musicBus); o.start(t); o.stop(t + 0.2);
   }
 
+  function clap(t, vol) { // trois micro-claquements rapprochés
+    [0, 0.011, 0.022].forEach((d, k) => {
+      const n = noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 1.4;
+      const g = ctx.createGain(); env(g, t + d, 0.001, vol * (k === 2 ? 1 : 0.6), k === 2 ? 0.05 : 0.004, k === 2 ? 0.07 : 0.004);
+      n.connect(bp); bp.connect(g); g.connect(musicBus); g.connect(reverb); n.start(t + d, Math.random()); n.stop(t + d + 0.3);
+    });
+  }
+  // Basse RnB ronde (sinus + dents de scie filtrées)
+  function rnbBass(n, t, dur, vol) {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3;
+    lp.frequency.setValueAtTime(1100, t); lp.frequency.exponentialRampToValueAtTime(380, t + 0.18);
+    const g = ctx.createGain(); env(g, t, 0.006, vol, dur, 0.06);
+    [['sine', 0, 1], ['sawtooth', 0, 0.35]].forEach(([type, det, lv]) => {
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = midi(n); o.detune.value = det; og.gain.value = lv;
+      o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 0.5);
+    });
+    lp.connect(g); g.connect(musicBus);
+  }
+  // Synthé du refrain : carré + dents de scie, léger glissé, très « générique télé »
+  function hookLead(n, t, dur, vol) {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 2;
+    const g = ctx.createGain(); env(g, t, 0.01, vol, dur, 0.08);
+    [['square', -6], ['sawtooth', 6]].forEach(([type, det]) => {
+      const o = ctx.createOscillator(); o.type = type; o.detune.value = det;
+      o.frequency.setValueAtTime(midi(n - 1), t); o.frequency.exponentialRampToValueAtTime(midi(n), t + 0.035);
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.5; vg.gain.value = 4;
+      vib.connect(vg); vg.connect(o.detune); vib.start(t + 0.12); vib.stop(t + dur + 0.4);
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.4);
+    });
+    lp.connect(g); g.connect(musicBus); g.connect(delay); g.connect(reverb);
+  }
+  // Chœur « Hé ! » : voix synthétique (deux formants sur une dent de scie)
+  function hey(t, vol) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.16);
+    const g = ctx.createGain(); env(g, t, 0.012, vol, 0.09, 0.05);
+    [[730, 6], [1250, 8], [2600, 10]].forEach(([f, q]) => {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      o.connect(bp); bp.connect(g);
+    });
+    const n = noise(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+    const ng = ctx.createGain(); env(ng, t, 0.002, vol * 0.35, 0.03, 0.03);
+    n.connect(hp); hp.connect(ng); ng.connect(musicBus); n.start(t, Math.random()); n.stop(t + 0.2);
+    g.connect(musicBus); g.connect(reverb); o.start(t); o.stop(t + 0.5);
+  }
+  // Scratch de DJ (« wiki-wiki ») entre les parties
+  function djScratch(t, vol) {
+    const n = noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 4;
+    const pts = [[0, 400], [0.07, 2400], [0.12, 600], [0.2, 3000], [0.27, 500]];
+    pts.forEach(([d, f]) => bp.frequency.linearRampToValueAtTime(f, t + d));
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+    [[0, vol], [0.06, 0.02], [0.1, vol], [0.17, 0.02], [0.2, vol * 0.8], [0.3, 0.0001]].forEach(([d, v]) => g.gain.linearRampToValueAtTime(v, t + d));
+    n.connect(bp); bp.connect(g); g.connect(musicBus); n.start(t, Math.random()); n.stop(t + 0.4);
+  }
+
   /* ------------------------------ séquenceur ------------------------------ */
   function scheduleStep(s, t0) {
     const i = s % 16;
     if (i === 0) bar++;
-    const b = bar - 1;
-    const t = t0 + (i % 2 ? STEP * SWING : 0);              // swing
-    const chord = CHORDS[GRID[b % GRID.length]];
-    const brk = b % 16 === 15 && i >= 8;                    // break toutes les 16 mesures
-    const odd = b % 2 === 1;
+    const b = bar - 1, m = b % 20, sec = SECTION(b);
+    const t = t0 + (i % 2 ? STEP * SWING : 0);
+    const chorus = sec === 'chorus';
+    const chord = CHORDS[chorus ? CHORUS_GRID[(m - 10) % 8] : VERSE_GRID[Math.max(0, m - 2) % 8]];
+    const lastBeat = (m === 9 || m === 17 || m === 19) && i >= 8; // transition vers la partie suivante
 
-    // batterie
-    if (b >= 1 && !brk) {
-      if ((odd ? KICK_B : KICK_A).includes(i)) kick(t);
-      if (i === 4 || i === 12) snare(t, 0.22);
-      else if ((i === 7 || i === 15) && rand() < 0.5) snare(t, 0.05);   // notes fantômes
-      if (i === 14) hat(t, 0.06, true);
-      else hat(t, i % 4 === 2 ? 0.05 : 0.025);
-    }
-    if (brk && i % 2 === 0) snare(t, 0.08 + (i - 8) * 0.025);        // roulement de caisse claire
+    // scratch de DJ au début de l'intro et du refrain
+    if ((m === 0 || m === 10) && i === 0) djScratch(t, 0.18);
+    if (m === 1 && i === 12) djScratch(t, 0.14);
 
-    // basse slappée
-    if (!brk) {
-      const pat = chord.minor ? BASS_MIN : BASS_DOM;
-      const v = pat[i];
-      if (v === 'g') slapBass(chord.root, t, 0.07, false);
-      else if (v !== null) slapBass(chord.root + v, t, v === 12 ? 0.24 : (i === 0 ? 0.3 : 0.2), v === 12);
+    // batterie hip-hop
+    if (sec !== 'intro' || i >= 0) {
+      const kicks = chorus ? [0, 3, 7, 10] : sec === 'bridge' ? [0, 10] : [0, 7, 10];
+      if (!lastBeat && kicks.includes(i)) kick(t, chorus ? 0.34 : 0.3);
+      if (i === 4 || i === 12) { snare(t, 0.16); clap(t, 0.2); }
+      if (lastBeat && i % 2 === 0 && i >= 8) snare(t, 0.06 + (i - 8) * 0.03); // roulement
+      if (sec !== 'intro') {
+        if (chorus && (i === 6 || i === 14)) hat(t, 0.05, true);
+        else hat(t, [0.04, 0.018, 0.03, 0.018][i % 4]);
+      }
     }
 
-    // clavinet wah + guitare grattée
-    if (b >= 2 && !brk) {
-      const wah = 0.5 + 0.5 * Math.sin((b * 16 + i) / 16 * Math.PI);
-      if (CLAV[i]) clav(chord.notes, t, wah, 0.05);
-      else if (i % 2 === 1) scratch(t, 0.035);
+    // basse
+    if (sec !== 'intro' && !lastBeat) {
+      const v = (chorus ? BASS_CHORUS : BASS_VERSE)[i];
+      if (v !== null) {
+        if (chorus && v === 12) slapBass(chord.root + 12, t, 0.18, true);
+        else rnbBass(chord.root + v, t, STEP * (v === 0 && i === 0 ? 3 : 1.6), i === 0 ? 0.32 : 0.24);
+      }
     }
 
-    // cuivres : ouverture de phrase et anticipation
-    if (b >= 4 && ((b % 4 === 0 && i === 0) || (b % 4 === 3 && i === 14))) {
-      const next = b % 4 === 3 ? CHORDS[GRID[(b + 1) % GRID.length]] : chord;
-      brass(next.notes.map(n => n + 12).slice(0, 3), t, 0.06);
+    // couplet « rappé » : guitare étouffée + accords de piano électrique sur les temps
+    if (sec === 'verse' && !lastBeat) {
+      if (i % 2 === 1) scratch(t, i % 4 === 3 ? 0.04 : 0.025);
+      if (i === 0 || i === 6 || i === 10) chord.notes.slice(0, 4).forEach(n => keys(n, t, 0.025));
     }
 
-    // mélodie : petites phrases pentatoniques une mesure sur deux
-    if (b >= 8 && Math.floor(b / 2) % 2 === 1 && !brk && rand() < (i % 2 ? 0.18 : 0.32)) {
-      keys(LEAD[Math.floor(rand() * LEAD.length)], t);
+    // refrain : motif accrocheur + cuivres en réponse + « Hé ! »
+    if (chorus) {
+      const half = (m - 10) % 2;
+      HOOK[half].forEach(([st, n]) => { if (st === i) hookLead(n, t, STEP * 1.6, 0.07); });
+      if (half === 1 && (i === 14 || i === 15)) brass(chord.notes.slice(1, 4).map(n => n + 12), t, 0.05);
+      if ((m - 10) % 4 === 3 && i === 12) hey(t, 0.16);
+      if (CLAV_CHORUS[i]) clav(chord.notes.slice(0, 4), t, 0.6, 0.035);
     }
+
+    // pont : basse seule et petites notes de piano
+    if (sec === 'bridge' && !lastBeat && rand() < (i % 2 ? 0.15 : 0.3)) keys(LEAD[Math.floor(rand() * LEAD.length)] + 12, t, 0.05);
   }
   function tick() {
     while (nextTime < ctx.currentTime + 0.4) { scheduleStep(step, nextTime); nextTime += STEP; step++; }

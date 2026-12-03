@@ -555,25 +555,23 @@ function updateTradeSummary() {
   const box = $('#trade-summary');
   if (!box || !trade) return;
   const A = S.players[trade.a], B = S.players[trade.b];
-  const give = trade.giveA.reduce((t, i) => t + propValue(i), 0) + trade.ma;
-  const get = trade.giveB.reduce((t, i) => t + propValue(i), 0) + trade.mb;
-  const empty = !give && !get;
-  const pct = empty ? 50 : Math.round(100 * get / (give + get));
-  const diff = get - give;
-  const verdict = empty ? 'Choisissez ce que chacun donne.'
-    : Math.abs(diff) <= Math.max(20, 0.1 * Math.max(give, get)) ? '⚖️ Échange équilibré'
-    : diff > 0 ? `📈 Avantageux pour vous (+${fmt(diff)})` : `📉 Avantageux pour ${esc(B.name)} (+${fmt(-diff)})`;
+  const empty = !trade.giveA.length && !trade.giveB.length && !trade.ma && !trade.mb;
+  const recap = (props, m) => {
+    const parts = [];
+    if (props.length) parts.push(`${props.length} propriété${props.length > 1 ? 's' : ''}`);
+    if (m) parts.push(fmt(m));
+    return parts.join(' + ') || 'rien';
+  };
   const notes = [
-    ...groupsCompletedBy(A.id, trade.giveB, trade.giveA).map(gi => `<span class="tnote good">✔ Vous complétez le groupe ${GROUPS[gi].name.toLowerCase()}</span>`),
-    ...groupsCompletedBy(B.id, trade.giveA, trade.giveB).map(gi => `<span class="tnote warn">⚠️ ${esc(B.name)} complète le groupe ${GROUPS[gi].name.toLowerCase()}</span>`),
+    ...groupsCompletedBy(A.id, trade.giveB, trade.giveA).map(gi => `<span class="tnote">Vous complétez le groupe ${GROUPS[gi].name.toLowerCase()}</span>`),
+    ...groupsCompletedBy(B.id, trade.giveA, trade.giveB).map(gi => `<span class="tnote">${esc(B.name)} complète le groupe ${GROUPS[gi].name.toLowerCase()}</span>`),
   ];
-  box.innerHTML = `
-    <div class="tsum">
-      <div class="ts-side give"><small>Vous donnez</small><b>${fmt(give)}</b></div>
-      <div class="ts-bar"><span style="width:${pct}%"></span><i style="left:50%"></i></div>
-      <div class="ts-side get"><small>Vous recevez</small><b>${fmt(get)}</b></div>
-    </div>
-    <p class="ts-verdict">${verdict}</p>${notes.length ? `<div class="tnotes">${notes.join('')}</div>` : ''}`;
+  box.innerHTML = empty ? '<p class="ts-verdict">Choisissez ce que chacun donne.</p>' : `
+    <div class="tsum neutral">
+      <div class="ts-side give"><small>Vous donnez</small><b>${recap(trade.giveA, trade.ma)}</b></div>
+      <div class="ts-arrow">⇄</div>
+      <div class="ts-side get"><small>Vous recevez</small><b>${recap(trade.giveB, trade.mb)}</b></div>
+    </div>${notes.length ? `<div class="tnotes">${notes.join('')}</div>` : ''}`;
   const go = $('#tr-go');
   if (go) go.disabled = empty || trade.ma > A.money || trade.mb > B.money;
 }

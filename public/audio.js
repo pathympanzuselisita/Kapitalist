@@ -149,6 +149,11 @@ const Sound = (() => {
   const SFX = {
     dice(t) { for (let k = 0; k < 6; k++) { const s = noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200 + Math.random() * 1500; const g = ctx.createGain(); const tt = t + k * 0.07 + Math.random() * 0.03; env(g, tt, 0.002, 0.35, 0.015, 0.02); s.connect(bp); bp.connect(g); g.connect(sfxBus); s.start(tt); s.stop(tt + 0.1); } },
     buy(t) { blip(midi(76), t, 0.12, 0.25, 'triangle'); blip(midi(83), t + 0.1, 0.25, 0.25, 'triangle'); },
+    cash(t) { // tiroir-caisse : clic + deux notes claires
+      const n = noise(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+      const g = ctx.createGain(); env(g, t, 0.002, 0.25, 0.02, 0.03); n.connect(hp); hp.connect(g); g.connect(sfxBus); n.start(t); n.stop(t + 0.1);
+      blip(midi(91), t + 0.05, 0.08, 0.18, 'triangle'); blip(midi(96), t + 0.13, 0.35, 0.2, 'triangle');
+    },
     coin(t) { blip(midi(88), t, 0.06, 0.15, 'square'); blip(midi(93), t + 0.06, 0.18, 0.12, 'square'); },
     pay(t) { blip(midi(64), t, 0.1, 0.2, 'triangle'); blip(midi(57), t + 0.09, 0.2, 0.2, 'triangle'); },
     card(t) { const s = noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(800, t); bp.frequency.exponentialRampToValueAtTime(4000, t + 0.25); const g = ctx.createGain(); env(g, t, 0.05, 0.25, 0.15, 0.08); s.connect(bp); bp.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + 0.6); },

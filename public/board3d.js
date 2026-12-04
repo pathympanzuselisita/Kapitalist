@@ -430,30 +430,141 @@ const Board3D = (() => {
     const [x, z] = tileXZ(pos), [ox, oz] = tokenOffset(pid);
     return new T.Vector3(x + ox, TOP, z + oz);
   }
+  /* ------------------------- figurines des pions -------------------------
+     Chaque pion reproduit l'emoji choisi. Repère local : l'avant regarde +x,
+     la figurine tient dans un rayon d'environ 0,2 et commence à y = 0. */
+  const ellip = (rx, ry, rz, c, x = 0, y = 0, z = 0, ex) => { const m = sphere(1, c, x, y, z, ex); m.scale.set(rx, ry, rz); return m; };
+  function tube(a, b, r, c) {
+    const A = new T.Vector3(...a), B = new T.Vector3(...b);
+    const m = mesh(new T.CylinderGeometry(r, r, A.distanceTo(B), 8), c);
+    m.position.copy(A).add(B).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+    return m;
+  }
+  function wheel(r, w, c, x, y, z) { const m = mesh(new T.CylinderGeometry(r, r, w, 14), c); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); return m; }
+  const torus = (r, tube_, c, arc = Math.PI * 2, ex) => mesh(new T.TorusGeometry(r, tube_, 8, 24, arc), c, 0, 0, 0, ex);
+  const shiny = { roughness: 0.3, metalness: 0.1 };
+  const FIGURES = {
+    '🚗'() { // voiture rouge
+      const R = '#e0242b';
+      const g = grp(box(0.46, 0.03, 0.25, '#2b2b2b', 0, 0.035, 0), box(0.44, 0.08, 0.24, R, 0, 0.05, 0, shiny),
+        box(0.24, 0.03, 0.22, R, -0.03, 0.13, 0, shiny), box(0.23, 0.06, 0.215, '#9fd7ff', -0.03, 0.16, 0, { roughness: 0.1 }),
+        box(0.25, 0.025, 0.23, R, -0.03, 0.22, 0, shiny));
+      [[0.14, 0.115], [0.14, -0.115], [-0.14, 0.115], [-0.14, -0.115]].forEach(([x, z]) => g.add(wheel(0.055, 0.045, '#1b1b1b', x, 0.055, z), wheel(0.025, 0.05, '#c9c9c9', x, 0.055, z)));
+      [0.07, -0.07].forEach(z => g.add(box(0.012, 0.03, 0.05, '#ffe066', 0.222, 0.075, z, { emissive: '#ffcc33', emissiveIntensity: 0.6 }), box(0.012, 0.025, 0.045, '#7a0d10', -0.222, 0.075, z)));
+      return g;
+    },
+    '🐕'() { // chien
+      const C = '#c98a4b', D = '#6b3e1e';
+      const g = grp(ellip(0.15, 0.075, 0.08, C, 0, 0.17, 0));
+      [[0.09, 0.045], [0.09, -0.045], [-0.09, 0.045], [-0.09, -0.045]].forEach(([x, z]) => g.add(cyl(0.022, 0.02, 0.13, C, x, 0, z, 8)));
+      g.add(ellip(0.075, 0.07, 0.066, C, 0.15, 0.26, 0), ellip(0.05, 0.035, 0.042, '#ead0a8', 0.215, 0.24, 0), sphere(0.019, '#111', 0.262, 0.25, 0));
+      [0.055, -0.055].forEach(z => { g.add(ellip(0.025, 0.055, 0.02, D, 0.13, 0.27, z)); g.add(sphere(0.012, '#111', 0.205, 0.285, z * 0.55)); });
+      const tail = cyl(0.012, 0.02, 0.11, C, 0, 0, 0, 8); tail.position.set(-0.17, 0.2, 0); tail.rotation.z = 0.9; g.add(tail);
+      const collar = torus(0.052, 0.013, '#e0242b'); collar.position.set(0.11, 0.215, 0); collar.rotation.y = Math.PI / 2; collar.rotation.x = 0.5; g.add(collar);
+      return g;
+    },
+    '🎩'() { // haut-de-forme noir, ruban rouge
+      return grp(cyl(0.19, 0.19, 0.022, '#1a1a1a', 0, 0, 0, 24, shiny), cyl(0.112, 0.118, 0.26, '#222', 0, 0.022, 0, 24, shiny),
+        cyl(0.121, 0.121, 0.05, '#c0242b', 0, 0.04, 0, 24), cyl(0.113, 0.113, 0.006, '#2d2d2d', 0, 0.282, 0, 24, shiny));
+    },
+    '🚲'() { // vélo
+      const F = '#14a39a', K = '#1b1b1b';
+      const R = [-0.15, 0.115, 0], Fh = [0.15, 0.115, 0], C = [-0.01, 0.11, 0], Sd = [-0.06, 0.27, 0], H = [0.1, 0.27, 0];
+      const g = grp();
+      [R, Fh].forEach(([x, y]) => { const t = torus(0.1, 0.014, K); t.position.set(x, y, 0); g.add(t); g.add(wheel(0.018, 0.03, '#bbb', x, y, 0)); });
+      [[R, C], [R, Sd], [C, Sd], [C, H], [Sd, H], [H, Fh]].forEach(([a, b]) => g.add(tube(a, b, 0.011, F)));
+      g.add(tube(H, [0.09, 0.31, 0], 0.01, '#999'), wheel(0.008, 0.16, K, 0.09, 0.31, 0), box(0.075, 0.018, 0.045, K, -0.065, 0.275, 0));
+      g.add(wheel(0.03, 0.02, '#999', -0.01, 0.11, 0));
+      return g;
+    },
+    '🥐'() { // croissant : arc de lune épais au milieu, pointes fines, bourrelets dorés
+      const g = grp(), N = 7;
+      for (let k = 0; k < N; k++) {
+        const u = k / (N - 1) * 2 - 1, a = u * 1.3;
+        const r = 0.07 * (1 - 0.62 * u * u);
+        const seg = ellip(r, r * 0.82, 0.055 * (1 - 0.35 * u * u), k % 2 ? '#c47a2c' : '#e9ad4c', Math.cos(a) * 0.12 - 0.05, r * 0.82, Math.sin(a) * 0.12, { roughness: 0.55 });
+        seg.rotation.y = -a;
+        g.add(seg);
+      }
+      return g;
+    },
+    '⚽'() { // ballon de football
+      const g = grp(sphere(0.13, '#f7f7f7', 0, 0.13, 0, { roughness: 0.45 }));
+      const phi = (1 + Math.sqrt(5)) / 2;
+      [[0, 1, phi], [0, 1, -phi], [0, -1, phi], [0, -1, -phi], [1, phi, 0], [1, -phi, 0], [-1, phi, 0], [-1, -phi, 0], [phi, 0, 1], [phi, 0, -1], [-phi, 0, 1], [-phi, 0, -1]].forEach(v => {
+        const d = new T.Vector3(...v).normalize();
+        const pent = mesh(new T.CircleGeometry(0.048, 5), '#151515');
+        pent.position.copy(d.clone().multiplyScalar(0.1312)).add(new T.Vector3(0, 0.13, 0));
+        pent.lookAt(pent.position.clone().add(d));
+        g.add(pent);
+      });
+      return g;
+    },
+    '🛴'() { // trottinette
+      const g = grp(box(0.3, 0.025, 0.085, '#3b82c4', 0, 0.045, 0, shiny), box(0.06, 0.02, 0.07, '#2b2b2b', -0.17, 0.07, 0));
+      g.add(wheel(0.045, 0.03, '#1b1b1b', 0.15, 0.045, 0), wheel(0.045, 0.03, '#1b1b1b', -0.15, 0.045, 0));
+      g.add(tube([0.15, 0.06, 0], [0.11, 0.37, 0], 0.013, '#c4c4c4'), wheel(0.009, 0.17, '#2b2b2b', 0.11, 0.37, 0));
+      [0.075, -0.075].forEach(z => g.add(wheel(0.015, 0.035, '#111', 0.11, 0.37, z)));
+      return g;
+    },
+    '🐈'() { // chat
+      const O = '#e08a2e', S = '#a85a14';
+      const g = grp(ellip(0.15, 0.07, 0.07, O, 0, 0.16, 0));
+      [[0.09, 0.04], [0.09, -0.04], [-0.09, 0.04], [-0.09, -0.04]].forEach(([x, z]) => g.add(cyl(0.02, 0.018, 0.12, O, x, 0, z, 8)));
+      [-0.06, 0.02, 0.09].forEach(x => g.add(ellip(0.018, 0.06, 0.072, S, x, 0.17, 0)));
+      g.add(sphere(0.072, O, 0.16, 0.25, 0));
+      [0.04, -0.04].forEach(z => { const e = cone(0.026, 0.055, O, 0.155, 0.295, z, 4); e.rotation.x = z > 0 ? 0.25 : -0.25; g.add(e); g.add(sphere(0.013, '#3fbf5a', 0.222, 0.265, z * 0.7)); });
+      g.add(sphere(0.012, '#f28aa0', 0.232, 0.245, 0));
+      const tail = torus(0.08, 0.016, O, Math.PI); tail.position.set(-0.22, 0.16, 0); g.add(tail);
+      return g;
+    },
+    '🚀'() { // fusée
+      const W = '#f2f2f2', Rr = '#e0242b';
+      const g = grp(cyl(0.065, 0.075, 0.26, W, 0, 0.09, 0, 18, shiny), cone(0.066, 0.13, Rr, 0, 0.35, 0, 18));
+      const win = cyl(0.03, 0.03, 0.02, '#4aa3df', 0, 0, 0, 16, { roughness: 0.1 }); win.rotation.z = Math.PI / 2; win.position.set(0.068, 0.25, 0); g.add(win);
+      const rim = torus(0.032, 0.008, '#999'); rim.rotation.y = Math.PI / 2; rim.position.set(0.07, 0.25, 0); g.add(rim);
+      for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3; const f = box(0.085, 0.12, 0.012, Rr, 0, 0, 0); f.position.set(Math.cos(a) * 0.085, 0.06, Math.sin(a) * 0.085); f.rotation.y = -a; g.add(f); }
+      const fl = cone(0.045, 0.09, '#ff9a1f', 0, 0, 0, 12); fl.rotation.x = Math.PI; fl.position.y = 0.045;
+      fl.material = M('#ff9a1f', { emissive: '#ff6a00', emissiveIntensity: 0.9 }); g.add(fl);
+      g.rotation.z = -0.22;
+      return grp(g);
+    },
+    '🦊'() { // renard
+      const O = '#e8742a', W = '#fff4e6', K = '#2b1d14';
+      const g = grp(ellip(0.14, 0.07, 0.075, O, 0, 0.16, 0), ellip(0.05, 0.05, 0.05, W, 0.11, 0.17, 0));
+      [[0.08, 0.04], [0.08, -0.04], [-0.08, 0.04], [-0.08, -0.04]].forEach(([x, z]) => g.add(cyl(0.02, 0.018, 0.12, K, x, 0, z, 8)));
+      g.add(ellip(0.07, 0.065, 0.065, O, 0.15, 0.25, 0));
+      const snout = cone(0.035, 0.09, W, 0, 0, 0, 10); snout.rotation.z = -Math.PI / 2; snout.position.set(0.24, 0.235, 0); g.add(snout);
+      g.add(sphere(0.016, K, 0.285, 0.235, 0));
+      [0.04, -0.04].forEach(z => { g.add(cone(0.03, 0.075, O, 0.14, 0.295, z, 4), cone(0.013, 0.03, K, 0.14, 0.345, z, 4)); g.add(sphere(0.011, K, 0.205, 0.27, z * 0.75)); });
+      const tail = ellip(0.11, 0.05, 0.05, O, -0.2, 0.2, 0); tail.rotation.z = 0.6; g.add(tail);
+      g.add(sphere(0.038, W, -0.285, 0.26, 0));
+      return g;
+    },
+  };
+  // pion classique si l'emoji n'a pas encore de figurine
+  function classicPawn(color) {
+    const pm = { roughness: 0.35, metalness: 0.1 };
+    return grp(cyl(0.05, 0.11, 0.26, color, 0, 0, 0, q.seg, pm), cyl(0.085, 0.085, 0.025, color, 0, 0.25, 0, q.seg, pm), sphere(0.085, color, 0, 0.35, 0, pm));
+  }
+  // sens de la marche selon le côté du plateau (la figurine regarde où elle va)
+  const headingFor = pos => { const d = DIR[sideIdx(pos)]; return Math.atan2(-d[1], d[0]); };
+
   function makeToken(p) {
-    const pawnMat = { roughness: 0.35, metalness: 0.1 };
-    const obj = grp(
-      cyl(0.14, 0.155, 0.05, p.color, 0, 0, 0, q.seg, pawnMat),
-      cyl(0.05, 0.11, 0.26, p.color, 0, 0.05, 0, q.seg, pawnMat),
-      cyl(0.085, 0.085, 0.025, p.color, 0, 0.3, 0, q.seg, pawnMat),
-      sphere(0.085, p.color, 0, 0.4, 0, pawnMat));
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const x = c.getContext('2d');
-    x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
-    x.lineWidth = 8; x.strokeStyle = p.color; x.stroke();
-    x.font = '76px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(p.token, 64, 70);
-    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; disposables.push(tex);
-    const sp = new T.Sprite(new T.SpriteMaterial({ map: tex })); sp.scale.set(0.34, 0.34, 1); sp.position.y = 0.72;
-    obj.add(sp);
-    const ringMat = new T.MeshBasicMaterial({ color: '#ffd500', transparent: true, opacity: 0.9, side: T.DoubleSide });
+    const base = grp(cyl(0.175, 0.185, 0.03, p.color, 0, 0, 0, q.seg, { roughness: 0.4 }), cyl(0.18, 0.18, 0.006, '#fcf2da', 0, 0.03, 0, q.seg));
+    const body = (FIGURES[p.token] || (() => classicPawn(p.color)))();
+    body.position.y = 0.034;
+    body.scale.setScalar(1.35); // figurines bien visibles sur le plateau
+    const obj = grp(base, body);
+    const ringMat = new T.MeshBasicMaterial({ color: '#00f177', transparent: true, opacity: 0.9, side: T.DoubleSide });
     disposables.push(ringMat);
-    const ring = new T.Mesh(new T.RingGeometry(0.18, 0.24, 28), ringMat);
+    const ring = new T.Mesh(new T.RingGeometry(0.2, 0.26, 28), ringMat);
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; ring.visible = false;
     obj.add(ring);
     shadowify(obj);
     scene.add(obj);
-    return { obj, ring };
+    return { obj, ring, body };
   }
 
   /* --------------------------- éléments dynamiques --------------------------- */
@@ -518,12 +629,20 @@ const Board3D = (() => {
     });
   }
   const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-  function hop(obj, from, to, ms, height) {
+  function hop(obj, from, to, ms, height, body) {
+    const dx = to.x - from.x, dz = to.z - from.z;
+    const h0 = body ? body.rotation.y : 0;
+    let h1 = Math.hypot(dx, dz) > 0.05 ? Math.atan2(-dz, dx) : h0;
+    while (h1 - h0 > Math.PI) h1 -= Math.PI * 2;
+    while (h1 - h0 < -Math.PI) h1 += Math.PI * 2;
     return tween(ms, k => {
       const e = ease(k);
       obj.position.lerpVectors(from, to, e);
       obj.position.y = TOP + Math.sin(Math.PI * k) * height;
-      obj.rotation.y = Math.sin(Math.PI * k) * 0.3;
+      if (body) {
+        body.rotation.y = h0 + (h1 - h0) * Math.min(1, k * 2.5);   // se tourne vers la case suivante
+        body.rotation.z = -Math.sin(Math.PI * k) * 0.25;            // petit élan vers l'avant
+      }
     });
   }
 
@@ -750,6 +869,7 @@ const Board3D = (() => {
         t.obj.visible = !p.bankrupt;
         shown[p.id] = p.pos;
         t.obj.position.copy(tokenSpot(p.id, p.pos, p.inJail));
+        if (t.body) { t.body.rotation.y = headingFor(p.pos); t.body.rotation.z = 0; }
         t.ring.visible = p.id === S.turn && S.phase !== 'gameover';
       });
       for (const i in S.props) syncTile(+i);
@@ -762,14 +882,15 @@ const Board3D = (() => {
       for (const pos of path) {
         const from = t.obj.position.clone();
         const to = tokenSpot(pid, pos, false);
-        await hop(t.obj, from, to, ms, 0.35);
+        await hop(t.obj, from, to, ms, 0.35, t.body);
         shown[pid] = pos;
       }
     },
     async jump(pid, to) {
       const t = tokens[pid]; if (!t) return;
       const from = t.obj.position.clone();
-      await hop(t.obj, from, tokenSpot(pid, to, to === JAIL_POS), stepMs(1) * 4, 2.2);
+      await hop(t.obj, from, tokenSpot(pid, to, to === JAIL_POS), stepMs(1) * 4, 2.2, t.body);
+      if (t.body) t.body.rotation.z = 0;
       shown[pid] = to;
     },
     // le plateau ne se redessine plus quand le menu le recouvre (économise la batterie)

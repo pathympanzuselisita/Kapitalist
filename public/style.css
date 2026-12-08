@@ -1086,3 +1086,16 @@ body { overflow: hidden; }
 .fp-opt.ro.on { border-color: rgba(0,241,119,.6); background: rgba(0,241,119,.08); }
 .fp-opt.ro.off { opacity: .7; }
 .fp-opt.ro .fp-state { font-size: 15px; line-height: 1.2; }
+
+/* ---------- Échange : étape 1, choix du joueur ---------- */
+.tpick { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.tpick-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--c); color: var(--cream); cursor: pointer; font: inherit; text-align: left; border-radius: 10px; transition: border-color .15s, background .15s, transform .15s; }
+.tpick-card:hover, .tpick-card:focus-visible { border-color: var(--neon); background: rgba(0,241,119,.08); transform: translateX(2px); }
+.tpick-card .tok, .tpick-card .m-avatar { width: 44px; height: 44px; font-size: 22px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--c); border: 2px solid #fff; flex: none; }
+.tpick-txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.tpick-txt b { font-size: 16px; } .tpick-txt b small, .tpick-txt > small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.tpick-dots { display: flex; flex-wrap: wrap; gap: 3px; }
+.tpick-dots .chip { width: 12px; height: 16px; }
+.tpick-go { font-size: 28px; color: var(--neon); }
+.thead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.thead h2 { margin: 0; }

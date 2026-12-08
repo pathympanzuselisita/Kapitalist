@@ -538,11 +538,33 @@ function recordStats() {
 let trade = null;
 const tradables = pid => ownedBy(pid).filter(i => SPACES[i].type !== 'prop' || GROUP_MEMBERS[SPACES[i].group].every(j => S.props[j].houses === 0));
 
+// Étape 1 : choisir le joueur avec qui échanger
+function pickTradePartner() {
+  const p = cur();
+  const others = alive().filter(o => o !== p);
+  if (!others.length || !localHuman(p)) return;
+  cancelDraft();
+  const dots = o => {
+    const own = ownedBy(o.id);
+    return own.length ? own.map(i => `<span class="chip" style="--g:${colorOf(i)}"></span>`).join('') : '<small class="muted">aucune propriété</small>';
+  };
+  openModal(`
+    <h2>🤝 Échanger avec qui ?</h2>
+    <p class="muted">Choisissez un joueur, puis sélectionnez ce que vous donnez et ce que vous voulez recevoir.</p>
+    <div class="tpick">${others.map(o => `<button class="tpick-card" data-act="trade-partner" data-arg="${o.id}" style="--c:${o.color}">
+      ${whoHtml(o)}<span class="tpick-txt"><b>${esc(o.name)}${o.bot ? ' <small>· ordi</small>' : ''}</b>
+      <small>💶 ${fmt(o.money)} · ${ownedBy(o.id).length} propriété${ownedBy(o.id).length > 1 ? 's' : ''}</small>
+      <span class="tpick-dots">${dots(o)}</span></span><span class="tpick-go">›</span></button>`).join('')}</div>
+    <div class="row end"><button class="btn alt" data-act="close">Annuler</button></div>`);
+}
+
+// Étape 2 : sélectionner les possessions échangées avec ce joueur
 function openTrade(partnerId) {
   const p = cur();
   const others = alive().filter(o => o !== p);
   if (!others.length || !localHuman(p)) return;
-  const b = partnerId !== undefined ? +partnerId : (trade && trade.a === p.id && others.some(o => o.id === trade.b) ? trade.b : others[0].id);
+  if (partnerId === undefined || !others.some(o => o.id === +partnerId)) return pickTradePartner();
+  const b = +partnerId;
   if (!trade || trade.a !== p.id || trade.b !== b || !trade.giveA) trade = { a: p.id, b, giveA: [], giveB: [], ma: 0, mb: 0 };
   // on retire ce qui n'est plus échangeable (déjà échangé, maisons construites…)
   trade.giveA = trade.giveA.filter(i => tradables(trade.a).includes(i));
@@ -587,8 +609,8 @@ function drawTrade() {
   const A = S.players[trade.a];
   const others = alive().filter(o => o !== A);
   openModal(`
-    <h2>🤝 Échange</h2>
-    <div class="tpartners">${others.map(o => `<button class="tp ${o.id === trade.b ? 'on' : ''}" data-act="trade-partner" data-arg="${o.id}">${whoHtml(o)}<span><b>${esc(o.name)}</b><small>${fmt(o.money)}${o.bot ? ' · ordi' : ''}</small></span></button>`).join('')}</div>
+    <div class="thead"><h2>🤝 Échange avec ${esc(S.players[trade.b].name)}</h2>
+      <button class="btn alt sm" data-act="trade-back">← Changer de joueur</button></div>
     <div class="tgrid">
       <div class="tcol give">${tradeSide('A')}</div>
       <div class="tswap">⇄</div>
@@ -1448,6 +1470,7 @@ const ACTIONS = {
   propose: proposeTrade,
   'trade-pick': tradePick,
   'trade-partner': id => openTrade(+id),
+  'trade-back': pickTradePartner,
   tacc: () => { closeModal(); if (Net.active) return Net.act('respond', true); execTrade(); render(); },
   trej: () => { closeModal(); if (Net.active) return Net.act('respond', false); log(`${S.players[trade.b].name} refuse l'échange.`); render(); },
   deed: i => showDeed(+i),

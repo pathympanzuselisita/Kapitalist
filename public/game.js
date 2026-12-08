@@ -324,7 +324,7 @@ function roll() {
 
 function finish() {
   if (S.phase === 'gameover') return render();
-  if (cur().bankrupt) return nextTurn();
+  if (cur().bankrupt && S.phase !== 'auction') return nextTurn();
   if (S.phase !== 'buy' && S.phase !== 'auction') {
     const p = cur();
     S.phase = S.again && !p.inJail ? 'roll' : 'end';
@@ -403,6 +403,15 @@ function endAuction() {
     fx({ t: 'sound', name: 'buy' });
   } else log(`Personne n'a enchéri : ${sp.name} reste à vendre.`);
   S.auction = null;
+  // vente des biens d'un joueur en faillite : propriété suivante
+  if (S.auctionQueue && S.auctionQueue.length) { startAuction(S.auctionQueue.shift()); return; }
+  S.auctionFrom = null;
+  const after = S.auctionAfter; S.auctionAfter = null;
+  if (after && after !== 'auction') { // on reprend le tour là où il en était
+    S.phase = after;
+    if (cur().bankrupt) return nextTurn();
+    return render();
+  }
   S.phase = 'moving';
   finish();
 }
@@ -496,11 +505,20 @@ function unmortgage(pid, i) {
 /* --- Faillite --- */
 function bankrupt(p) {
   if (p.bankrupt) return;
+  // créancier : seulement si le joueur est endetté envers un autre joueur
+  const cred = p.money < 0 && p.debtTo >= 0 && !S.players[p.debtTo].bankrupt ? S.players[p.debtTo] : null;
   for (const i of ownedBy(p.id)) { // les bâtiments sont revendus à la banque
     const st = S.props[i];
     if (st.houses) { p.money += st.houses * houseCost(i) / 2; st.houses = 0; }
   }
-  const cred = p.debtTo >= 0 && !S.players[p.debtTo].bankrupt ? S.players[p.debtTo] : null;
+  // il quitte les enchères en cours
+  const A = S.auction;
+  if (A) {
+    const k = A.active.indexOf(p.id);
+    if (k >= 0) { A.active.splice(k, 1); if (k < A.idx) A.idx--; }
+    if (A.leader === p.id) { A.leader = -1; A.bid = 0; }
+  }
+  const sale = cred ? [] : ownedBy(p.id);
   for (const i of ownedBy(p.id)) {
     if (cred) S.props[i].owner = cred.id;
     else Object.assign(S.props[i], { owner: -1, mortgaged: false });
@@ -514,16 +532,54 @@ function bankrupt(p) {
     S.winner = left[0].id; S.phase = 'gameover'; S.auction = null;
     recordStats();
     log(`🏆 ${left[0].name} remporte la partie !`);
+    return;
+  }
+  if (A && S.auction === A) { // l'enchère en cours continue sans lui
+    if (!A.active.length || (A.leader >= 0 && A.active.every(id => id === A.leader))) endAuction();
+    else { A.idx = ((A.idx % A.active.length) + A.active.length) % A.active.length; if (A.active[A.idx] === A.leader) A.idx = (A.idx + 1) % A.active.length; }
+  }
+  // faillite face à la banque (ou volontaire) : ses propriétés sont mises aux enchères pour tout le monde
+  if (sale.length) {
+    log(`🔨 Les ${sale.length} propriété${sale.length > 1 ? 's' : ''} de ${p.name} sont mises aux enchères pour tous les joueurs.`);
+    S.auctionQueue = (S.auctionQueue || []).concat(sale);
+    S.auctionFrom = p.name;
+    if (!S.auction) { S.auctionAfter = S.phase; startAuction(S.auctionQueue.shift()); }
   }
 }
 
-function humanBankrupt() {
-  const p = cur();
-  if (p.money >= 0) return;
-  if (!confirm(`${p.name}, déclarer faillite ? Vous serez éliminé(e) de la partie.`)) return;
+// Faillite déclarée par un joueur, à n'importe quel moment
+function declareBankrupt(p) {
+  if (!S || !p || p.bankrupt || S.phase === 'gameover') return;
+  log(`🏳️ ${p.name} déclare faillite.`);
   bankrupt(p);
-  finish();
+  if (S.phase === 'gameover' || S.phase === 'auction') return render();
+  if (cur().bankrupt) return nextTurn();
+  render();
 }
+// Fenêtre « Êtes-vous sûr ? »
+function askBankrupt(pid) {
+  const p = S && S.players[+pid];
+  if (!p || !localHuman(p) || S.phase === 'gameover') return;
+  const cred = p.money < 0 && p.debtTo >= 0 && !S.players[p.debtTo].bankrupt ? S.players[p.debtTo] : null;
+  const n = ownedBy(p.id).length, left = alive().filter(o => o !== p);
+  const what = !n ? 'Vous n\'avez aucune propriété.'
+    : cred ? `Vos ${n} propriété${n > 1 ? 's' : ''} et votre argent iront à <b>${cred.token} ${esc(cred.name)}</b>, à qui vous devez de l'argent.`
+    : `Vos ${n} propriété${n > 1 ? 's' : ''} seront <b>mises aux enchères pour tous les joueurs</b> (les maisons et hôtels sont revendus à la banque).`;
+  openModal(`<h2>💥 Déclarer faillite ?</h2>
+    <p><b>${esc(p.name)}</b>, êtes-vous sûr(e) ? Vous serez éliminé(e) de la partie et ne pourrez plus revenir.</p>
+    <p>${what}</p>
+    ${left.length === 1 ? `<p>🏆 <b>${esc(left[0].name)}</b> gagnera la partie.</p>` : ''}
+    <div class="row end"><button class="btn alt" data-act="close">Non, je continue</button><button class="btn danger" data-act="quit-yes" data-arg="${p.id}">Oui, je fais faillite</button></div>`);
+}
+function confirmBankrupt(pid) {
+  closeModal();
+  const p = S && S.players[+pid];
+  if (!p || !localHuman(p)) return;
+  if (Net.active) return Net.act('bankrupt');
+  const go = () => { if (busy) return setTimeout(go, 200); declareBankrupt(p); };
+  go();
+}
+
 
 // Fin de partie : statistiques des joueurs qui ont un compte
 function recordStats() {
@@ -1188,6 +1244,7 @@ function renderPlayers(live) {
         ${p.inJail ? '<span class="tag">🔒 en prison</span>' : ''}
         ${p.jailCards.length ? `<span class="tag">🎫 libéré ×${p.jailCards.length}</span>` : ''}
         ${!p.bankrupt ? `<button class="link inv-open" data-act="inventory" data-arg="${p.id}">Inventaire</button>` : ''}
+        ${localHuman(p) && S.phase !== 'gameover' ? `<button class="link quit-link" data-act="quit" data-arg="${p.id}" title="Déclarer faillite">🏳️ Faillite</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -1233,7 +1290,7 @@ function renderAuction(el) {
   const leader = A.leader >= 0 ? S.players[A.leader] : null;
   let h = `<div class="auction">
     <div class="auction-head"><span class="chip big" style="--g:${colorOf(A.i)}"></span>
-      <div><small>🔨 Enchères</small><b>${esc(sp.name)}</b><small>Prix affiché ${fmt(sp.price)}</small></div></div>
+      <div><small>🔨 Enchères${S.auctionFrom ? ` · biens de ${esc(S.auctionFrom)}${S.auctionQueue && S.auctionQueue.length ? ` (encore ${S.auctionQueue.length})` : ''}` : ''}</small><b>${esc(sp.name)}</b><small>Prix affiché ${fmt(sp.price)}</small></div></div>
     <div class="auction-bid">${A.bid ? fmt(A.bid) : '—'}<small>${leader ? `par ${leader.token} ${esc(leader.name)}` : 'aucune offre'}</small></div>
     <div class="auction-who">Encore en lice : ${A.active.map(id => `<span style="color:${S.players[id].color}">${S.players[id].token}</span>`).join(' ')}</div>`;
   if (!localHuman(b)) h += `<p class="muted">${b.token} ${esc(b.name)} ${b.bot ? 'réfléchit' : 'enchérit'}…</p>`;
@@ -1273,7 +1330,7 @@ function renderControls() {
   if (p.money < 0) {
     h += `<p class="warn">⚠️ Vous devez ${fmt(-p.money)}. Échangez des propriétés, vendez des maisons ou hypothéquez (cliquez sur vos propriétés), sinon déclarez faillite.</p>`;
     B.push(`<button class="btn ok" data-act="trade" ${alive().length < 2 ? 'disabled' : ''}>🤝 Échanger pour rembourser</button>`);
-    B.push(`<button class="btn danger" data-act="bankrupt">Déclarer faillite</button>`);
+    B.push(`<button class="btn danger" data-act="quit" data-arg="${p.id}">Déclarer faillite</button>`);
   } else if (S.phase === 'roll') {
     if (p.inJail) {
       h += `<p>🔒 Vous êtes en prison (essai ${p.jailTurns + 1}/3).</p>`;
@@ -1459,10 +1516,11 @@ function loadSaved() {
 }
 
 /* ============================== ÉVÉNEMENTS ============================== */
-const TURN_ACTS = ['roll', 'buy', 'pass', 'end', 'payjail', 'card', 'trade', 'bankrupt'];
+const TURN_ACTS = ['roll', 'buy', 'pass', 'end', 'payjail', 'card', 'trade'];
 const AUCTION_ACTS = ['bid', 'bidcustom', 'fold'];
 const ACTIONS = {
-  roll, buy, pass, end: endTurn, payjail: payJail, card: useJailCard, bankrupt: humanBankrupt,
+  roll, buy, pass, end: endTurn, payjail: payJail, card: useJailCard,
+  quit: askBankrupt, 'quit-yes': confirmBankrupt,
   bid: v => auctionBid(+v),
   bidcustom: () => auctionBid(+$('#bid-custom').value),
   fold: auctionFold,
@@ -1505,7 +1563,6 @@ function netRoute(act, arg) {
   if (NET_SIMPLE.includes(act)) { Net.act(act); return true; }
   if (act === 'bid') { Net.act('bid', +arg); return true; }
   if (act === 'bidcustom') { Net.act('bid', +$('#bid-custom').value); return true; }
-  if (act === 'bankrupt') { if (confirm('Déclarer faillite ? Vous serez éliminé(e) de la partie.')) Net.act('bankrupt'); return true; }
   return false;
 }
 

@@ -146,7 +146,7 @@ const Net = (() => {
         if (myTurn) ({ roll, buy, pass, end: endTurn, payjail: payJail, card: useJailCard })[act]();
         return;
       case 'bankrupt':
-        if (myTurn && p.money < 0) { bankrupt(p); finish(); }
+        declareBankrupt(p); // à tout moment, même hors de son tour
         return;
       case 'bid':
         if (S.phase === 'auction' && auctionBidder() === p) auctionBid(+arg);

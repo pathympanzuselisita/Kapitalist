@@ -1404,7 +1404,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'opt-fp') { SET.freeParking = e.target.checked; saveSettings(); return; }
-  if (e.target.name === 'opt-board') { SET.board = e.target.value; saveSettings(); if (!S) resetRenderer(); Menu.refresh(); return; }
+  if (e.target.name === 'opt-board') { SET.board = e.target.value; saveSettings(); if (!S) resetRenderer(); Net.syncBoard(); Menu.refresh(); return; }
   if (e.target.id !== 'set-muted') return;
   SET.muted = e.target.checked; saveSettings(); Sound.refresh(); updateSoundBtn();
 });

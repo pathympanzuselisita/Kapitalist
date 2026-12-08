@@ -1079,3 +1079,6 @@ body { overflow: hidden; }
   .live-trade .do-who { gap: 5px; } .live-trade .do-who small { display: none; }
   .live-trade .do-who .tok, .live-trade .do-who .m-avatar { width: 22px; height: 22px; font-size: 12px; }
 }
+.board-pick.ro .bp { cursor: default; }
+.board-pick.ro .bp:not(.on) { opacity: .45; }
+.bp-note { font-size: 12px; font-weight: 500; opacity: .7; font-style: normal; margin-left: 6px; }

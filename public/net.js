@@ -46,6 +46,7 @@ const Net = (() => {
         if (m.state && (!active || !S)) enterGame(m.state);
         // l'hôte lance la partie dès que le serveur confirme
         if (room.status === 'playing' && was && was.status === 'lobby' && isHost() && !active) startAsHost();
+        syncBoard();
         break;
       }
       case 'state':
@@ -305,6 +306,14 @@ const Net = (() => {
   };
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'chat-input') sendChat(); });
 
+  // L'hôte annonce son choix de plateau au salon ; les invités le voient (et le plateau du fond change)
+  function syncBoard() {
+    if (!room || room.status !== 'lobby') return;
+    const mine = BOARDS[SET.board] ? SET.board : '95';
+    if (isHost()) { if ((room.board || '95') !== mine) send({ t: 'board', board: mine }); }
+    else if (!S && BOARDS[room.board] && room.board !== BOARD_ID) { useBoard(room.board); SET.board = room.board; resetRenderer(); }
+  }
+
   // quitte le salon sans rien demander (nouvelle partie locale, déconnexion…)
   function leaveQuiet() {
     if (room) send({ t: 'leave' });
@@ -316,7 +325,7 @@ const Net = (() => {
     connect, disconnect, leaveQuiet, send, actions, connected,
     get room() { return room; },
     get active() { return active; },
-    isHost, pushState, pump, drainHost, showPrivate, notifyTurn,
+    isHost, pushState, pump, drainHost, showPrivate, notifyTurn, syncBoard,
     // envoie une action de jeu à l'hôte (ou l'exécute si je suis l'hôte)
     act(act, arg) { if (isHost()) hostAction(myId(), act, arg); else send({ t: 'action', act, arg }); },
     endGame(winner, money) { if (isHost()) send({ t: 'end', winner, money }); },

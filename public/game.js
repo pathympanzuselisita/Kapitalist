@@ -16,8 +16,8 @@ const CHANCE = [
   { t: 'Bouchon sur l\'A15 ! Reculez de 3 cases.', f: p => moveBack(p, 3) },
   { t: 'Contrôle sans ticket dans le RER : allez directement en prison.', f: p => goJail(p) },
   { t: 'Libéré de prison ! Cette carte peut être conservée.', keep: true, f: () => {} },
-  { t: 'Amende pour stationnement gênant à Enghien : payez 20 €.', f: p => charge(p, 20) },
-  { t: 'Excès de vitesse sur la N184 : payez 15 €.', f: p => charge(p, 15) },
+  { t: 'Amende pour stationnement gênant à Enghien : payez 20 €.', f: p => charge(p, 20, POT) },
+  { t: 'Excès de vitesse sur la N184 : payez 15 €.', f: p => charge(p, 15, POT) },
   { t: 'Vous gagnez le tournoi de pétanque de Taverny : recevez 100 €.', f: p => gain(p, 100) },
   { t: 'Votre placement rapporte : recevez 50 €.', f: p => gain(p, 50) },
   { t: 'Ravalement de façade obligatoire : payez 25 € par maison et 100 € par hôtel.', f: p => repairs(p, 25, 100) },
@@ -137,8 +137,9 @@ let moneyReason = '';
 function moneyFx(pid, amount, reason, same) { if (amount) fx({ t: 'money', pid, amount, reason: reason || moneyReason || '', same: !!same }); }
 function gain(p, amt, reason) { p.money += amt; moneyFx(p.id, amt, reason); }
 
-// Option « Parc gratuit » : tout ce qui est payé à la banque va dans une cagnotte,
+// Option « Parc gratuit » : les taxes et les amendes vont dans une cagnotte,
 // remportée en entier par le joueur qui s'arrête sur la case Parking gratuit.
+const POT = -2; // destinataire « cagnotte » (sinon la banque si l'option est désactivée)
 const fpOn = () => !!(S && S.rules && S.rules.freeParking);
 function toBank(pid, amt, reason) {
   if (amt <= 0) return;
@@ -146,16 +147,16 @@ function toBank(pid, amt, reason) {
   else moneyFx(pid, -amt, reason);
 }
 
-// Fait payer un joueur (à la banque si toId = -1). L'argent peut devenir négatif :
+// Fait payer un joueur (à la banque si toId = -1, taxe/amende si toId = POT). L'argent peut devenir négatif :
 // le joueur doit alors vendre / hypothéquer, ou faire faillite.
 function charge(p, amt, toId = -1, reason = '', reasonTo = '') {
   if (amt <= 0) return;
   p.money -= amt;
-  if (toId < 0) toBank(p.id, amt, reason);
+  if (toId === POT) toBank(p.id, amt, reason);
   else moneyFx(p.id, -amt, reason);
   if (toId >= 0) { S.players[toId].money += amt; moneyFx(toId, amt, reasonTo || reason, true); } // même instant que le paiement
   if (p.money < 0) {
-    p.debtTo = toId;
+    p.debtTo = Math.max(-1, toId);
     if (p !== cur()) { // un joueur qui paye hors de son tour règle sa dette tout de suite
       autoRaise(p);
       if (p.money < 0) bankrupt(p);
@@ -231,7 +232,7 @@ function land(p, opts = {}) {
     }
     case 'tax':
       log(`${p.name} paye ${fmt(sp.amount)} (${sp.name}).`);
-      charge(p, sp.amount, -1, sp.name);
+      charge(p, sp.amount, POT, sp.name);
       return;
     case 'chance': drawCard('chance', p); return;
     case 'chest': drawCard('chest', p); return;
@@ -300,7 +301,7 @@ function roll() {
       moveBy(p, tot);
     } else if (++p.jailTurns >= 3) {
       log(`3e échec : ${p.name} paye ${fmt(JAIL_FINE)} et sort de prison.`);
-      charge(p, JAIL_FINE, -1, 'Sortie de prison');
+      charge(p, JAIL_FINE, POT, 'Sortie de prison');
       p.inJail = false; p.jailTurns = 0;
       moveBy(p, tot);
     } else {
@@ -333,7 +334,7 @@ function buy() {
   const p = cur(), i = p.pos, sp = SPACES[i];
   if (p.money < sp.price) return;
   p.money -= sp.price;
-  toBank(p.id, sp.price, `Achat · ${sp.name}`);
+  moneyFx(p.id, -sp.price, `Achat · ${sp.name}`);
   S.props[i].owner = p.id;
   log(`🏷️ ${p.name} achète ${sp.name} pour ${fmt(sp.price)}.`);
   fx({ t: 'sound', name: 'buy' });
@@ -393,7 +394,7 @@ function endAuction() {
   if (A.leader >= 0) {
     const w = S.players[A.leader];
     w.money -= A.bid;
-    toBank(w.id, A.bid, `Enchère gagnée · ${sp.name}`);
+    moneyFx(w.id, -A.bid, `Enchère gagnée · ${sp.name}`);
     S.props[A.i].owner = w.id;
     log(`🏷️ ${w.name} remporte ${sp.name} aux enchères pour ${fmt(A.bid)} !`);
     fx({ t: 'sound', name: 'buy' });
@@ -464,7 +465,7 @@ function build(pid, i) {
   if (!canBuild(pid, i)) return;
   const p = S.players[pid], st = S.props[i];
   p.money -= houseCost(i); st.houses++;
-  toBank(pid, houseCost(i), `${st.houses === 5 ? 'Hôtel' : 'Maison'} · ${SPACES[i].name}`);
+  moneyFx(pid, -houseCost(i), `${st.houses === 5 ? 'Hôtel' : 'Maison'} · ${SPACES[i].name}`);
   log(`🏠 ${p.name} construit ${st.houses === 5 ? 'un hôtel' : 'une maison'} à ${SPACES[i].name}.`);
 }
 function sellHouse(pid, i) {
@@ -485,7 +486,7 @@ function unmortgage(pid, i) {
   if (!canUnmortgage(pid, i)) return;
   const p = S.players[pid];
   S.props[i].mortgaged = false; p.money -= unmortgageCost(i);
-  toBank(pid, unmortgageCost(i), `Fin d'hypothèque · ${SPACES[i].name}`);
+  moneyFx(pid, -unmortgageCost(i), `Fin d'hypothèque · ${SPACES[i].name}`);
   log(`${p.name} lève l'hypothèque de ${SPACES[i].name} (−${fmt(unmortgageCost(i))}).`);
 }
 
@@ -1320,7 +1321,7 @@ function showRules() {
       <li>Un double = vous rejouez. Trois doubles d'affilée = prison.</li>
       <li>Passer par Départ rapporte ${fmt(GO_SALARY)}.</li>
       <li>Si vous ne pouvez pas payer : vendez des bâtiments (moitié prix) ou hypothéquez. Sinon c'est la faillite.</li>
-      <li>${S && fpOn() ? '<b>Parc gratuit (activé)</b> : tout ce qui est payé à la banque (taxes, amendes, achats, maisons…) va dans une cagnotte ; le joueur qui s\'arrête sur Parking gratuit la remporte en entier.</li><li>' : ''}Le dernier joueur encore en jeu gagne. Les propriétés les plus chères : <b>La Collégiale</b> et <b>Poinca</b> !</li>
+      <li>${S && fpOn() ? '<b>Parc gratuit (activé)</b> : les taxes et les amendes (impôts, taxe de luxe, sortie de prison, contraventions) vont dans une cagnotte ; le joueur qui s\'arrête sur Parking gratuit la remporte en entier.</li><li>' : ''}Le dernier joueur encore en jeu gagne. Les propriétés les plus chères : <b>La Collégiale</b> et <b>Poinca</b> !</li>
     </ul>
     <p class="muted small">En 3D : faites glisser pour tourner autour du plateau, molette ou pincement pour zoomer, survolez une case pour voir son monument. La partie est sauvegardée automatiquement.</p>
     <div class="row end"><button class="btn" data-act="close">Compris</button></div>`);

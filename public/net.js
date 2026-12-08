@@ -184,7 +184,7 @@ const Net = (() => {
     if (!A || !B || A.bankrupt || B.bankrupt || a === b) return false;
     const ta = tradables(a), tb = tradables(b);
     return o.giveA.every(i => ta.includes(+i)) && o.giveB.every(i => tb.includes(+i))
-      && Number.isFinite(o.ma) && Number.isFinite(o.mb) && o.ma >= 0 && o.mb >= 0 && o.ma <= A.money && o.mb <= B.money
+      && Number.isFinite(o.ma) && Number.isFinite(o.mb) && o.ma >= 0 && o.mb >= 0 && o.ma <= Math.max(0, A.money) && o.mb <= Math.max(0, B.money)
       && (o.giveA.length || o.giveB.length || o.ma || o.mb);
   }
   function hostPropose(p, arg) {

@@ -573,7 +573,8 @@ function updateTradeSummary() {
       <div class="ts-side get"><small>Vous recevez</small><b>${recap(trade.giveB, trade.mb)}</b></div>
     </div>${notes.length ? `<div class="tnotes">${notes.join('')}</div>` : ''}`;
   const go = $('#tr-go');
-  if (go) go.disabled = empty || trade.ma > A.money || trade.mb > B.money;
+  // un joueur en dette (argent négatif) peut quand même échanger, sans donner d'argent
+  if (go) go.disabled = empty || trade.ma > Math.max(0, A.money) || trade.mb > Math.max(0, B.money);
 }
 
 function tradePick(arg) {
@@ -601,7 +602,7 @@ function proposeTrade() {
   const A = S.players[trade.a], B = S.players[trade.b];
   const offer = readOffer();
   if (!offer.giveA.length && !offer.giveB.length && !offer.ma && !offer.mb) return alert('L\'échange est vide.');
-  if (offer.ma > A.money) return alert(`${A.name} n'a pas assez d'argent.`);
+  if (offer.ma > Math.max(0, A.money)) return alert(`${A.name} n'a pas assez d'argent.`);
   if (offer.mb > B.money) return alert(`${B.name} n'a pas assez d'argent.`);
   if (Net.active) { // en ligne : l'hôte vérifie, l'autre joueur répond sur son appareil
     Net.act('propose', { b: trade.b, offer });
@@ -808,8 +809,26 @@ async function doResetRenderer() {
   R = next;
   $('#view-btns').hidden = !R.is3D;
   if (R.setCinematic) R.setCinematic(document.body.classList.contains('in-menu'));
+  updateInsets();
   if (S) R.sync();
 }
+
+// Plein écran : on mesure la place prise par les panneaux flottants pour que le plateau
+// (et les animations) se centrent dans la zone restée libre.
+function updateInsets() {
+  const root = document.documentElement.style;
+  let right = 0, bottom = 0;
+  if (!document.body.classList.contains('in-menu')) {
+    const r = $('#side').getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    if (r.width && r.height > H * 0.5 && r.left > W * 0.35) right = Math.round(W - r.left + 6);
+    else if (r.height && r.top > H * 0.25) bottom = Math.round(H - r.top + 4);
+  }
+  root.setProperty('--inset-r', right + 'px');
+  root.setProperty('--inset-b', bottom + 'px');
+  if (R && R.setInsets) R.setInsets(right, bottom);
+}
+addEventListener('resize', () => requestAnimationFrame(updateInsets));
+if (window.ResizeObserver) new ResizeObserver(() => updateInsets()).observe($('#side'));
 
 function render() {
   if (!S) return;
@@ -1074,7 +1093,8 @@ function renderControls() {
   if (!localHuman(p)) { el.innerHTML = h + `<p class="muted">${p.bot ? 'L\'ordinateur joue…' : `En attente de ${p.token} ${esc(p.name)}…`}</p>`; return; }
   const B = [];
   if (p.money < 0) {
-    h += `<p class="warn">⚠️ Vous devez ${fmt(-p.money)}. Vendez des maisons ou hypothéquez (cliquez sur vos propriétés), sinon déclarez faillite.</p>`;
+    h += `<p class="warn">⚠️ Vous devez ${fmt(-p.money)}. Échangez des propriétés, vendez des maisons ou hypothéquez (cliquez sur vos propriétés), sinon déclarez faillite.</p>`;
+    B.push(`<button class="btn ok" data-act="trade" ${alive().length < 2 ? 'disabled' : ''}>🤝 Échanger pour rembourser</button>`);
     B.push(`<button class="btn danger" data-act="bankrupt">Déclarer faillite</button>`);
   } else if (S.phase === 'roll') {
     if (p.inJail) {
@@ -1098,7 +1118,7 @@ function renderControls() {
   }
   el.innerHTML = h + `<div class="row">${B.join('')}</div>
     <div class="row sub">
-      <button class="btn alt sm" data-act="trade" ${alive().length < 2 ? 'disabled' : ''}>🤝 Échanger</button>
+      ${p.money < 0 ? '' : `<button class="btn alt sm" data-act="trade" ${alive().length < 2 ? 'disabled' : ''}>🤝 Échanger</button>`}
       <span class="muted small">Cliquez sur une case pour construire ou hypothéquer.</span>
     </div>`;
 }
@@ -1285,6 +1305,7 @@ const ACTIONS = {
   close: closeModal,
   resetview: () => R && R.resetView && R.resetView(),
   mute: toggleMute,
+  sheet: () => { $('#side').classList.toggle('expanded'); },
   follow: () => { if (R && R.setFollow) { R.setFollow(!SET.camFollow); saveSettings(); updateFollowBtn(); if (S) R.follow(S.turn); } },
   topview: () => R && R.topView && R.topView(),
 };

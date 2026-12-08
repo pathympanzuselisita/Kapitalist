@@ -23,6 +23,7 @@ const Menu = (() => {
     closeModal();
     document.body.classList.add('in-menu');
     if (R && R.setCinematic) R.setCinematic(true);
+    updateInsets();
     Sound.setInGame(false);
     go(s);
     Accounts.refresh().then(() => { if (isOpen()) draw(); });
@@ -33,6 +34,7 @@ const Menu = (() => {
     $('#splash').hidden = true;
     document.body.classList.remove('in-menu');
     if (R && R.setCinematic) R.setCinematic(false);
+    updateInsets();
     if (S) render();
   }
   // Écran titre : « Appuyez sur une touche »

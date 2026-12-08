@@ -679,7 +679,8 @@ const Board3D = (() => {
     if (!SET.camFollow || followPid < 0 || !tokens[followPid] || !tokens[followPid].obj.visible) return false;
     const p = tokens[followPid].obj.position;
     if (!followWant.v) followWant.v = new T.Vector3();
-    followWant.v.set(p.x * 0.62, 0, p.z * 0.62 + 0.3); // le pion, légèrement ramené vers le centre du plateau
+    const bias = freeWidthRatio() < 0.6 ? 0.88 : 0.62; // écran étroit : on reste bien centré sur le pion
+    followWant.v.set(p.x * bias, 0, p.z * bias + 0.3); // le pion, légèrement ramené vers le centre du plateau
     const k = SET.anim ? 1 - Math.exp(-dt * 4) : 1;
     const delta = followWant.v.sub(controls.target).multiplyScalar(k);
     if (delta.lengthSq() < 1e-7 && !zoomOnFollow) return false;
@@ -693,15 +694,13 @@ const Board3D = (() => {
     }
     return true;
   }
-  function followDistance() {
-    const a = container.clientWidth / Math.max(1, container.clientHeight);
-    return 11.5 * Math.max(1, 1.05 / a);
-  }
+  // assez près pour bien voir le pion, assez loin pour voir ~7 cases de large
+  function followDistance() { return Math.max(11.5, 7 / freeWidthRatio()); }
 
+  // vue d'ensemble : tout le plateau tient dans la zone libre
   function defaultCam(top = false) {
-    const a = container.clientWidth / Math.max(1, container.clientHeight);
-    const f = Math.max(1, 1.05 / a);
-    return top ? new T.Vector3(0, 23 * f, 0.01) : new T.Vector3(0, 15.5 * f, 14 * f);
+    const d = Math.max(top ? 23 : 20.9, 15 / freeWidthRatio());
+    return top ? new T.Vector3(0, d, 0.01) : new T.Vector3(0, 15.5, 14).setLength(d);
   }
   function moveCamera(top) {
     const from = camera.position.clone(), to = defaultCam(top);
@@ -819,12 +818,27 @@ const Board3D = (() => {
     ray.v = new T.Vector3();
   }
 
+  // Plein écran : les panneaux flottent par-dessus le plateau. La caméra est décalée
+  // (setViewOffset) pour que le plateau soit centré dans la zone restée libre.
+  let insets = { right: 0, bottom: 0 };
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    const R = cinematic ? 0 : Math.min(insets.right, w * 0.6), B = cinematic ? 0 : Math.min(insets.bottom, h * 0.6);
+    camera.aspect = (w + R) / (h + B);
+    // on garde la même échelle qu'en plein cadre : l'angle de vue couvre l'image virtuelle agrandie
+    camera.fov = 2 * Math.atan(Math.tan(BASE_FOV / 2 * Math.PI / 180) * (h + B) / h) * 180 / Math.PI;
+    if (R || B) camera.setViewOffset(w + R, h + B, R, B, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
     dirty = true;
+  }
+  const BASE_FOV = 38;
+  const TAN = Math.tan(BASE_FOV / 2 * Math.PI / 180);
+  // largeur de plateau visible par unité de distance, dans la zone libre (hors panneaux)
+  function freeWidthRatio() {
+    const w = container.clientWidth, h = Math.max(1, container.clientHeight);
+    return 2 * TAN * Math.max(1, w - (cinematic ? 0 : insets.right)) / h;
   }
 
   return {
@@ -894,10 +908,16 @@ const Board3D = (() => {
       shown[pid] = to;
     },
     // le plateau ne se redessine plus quand le menu le recouvre (économise la batterie)
+    setInsets(right, bottom) {
+      if (insets.right === right && insets.bottom === bottom) return;
+      insets = { right, bottom };
+      if (container) resize();
+    },
     setCinematic(on) {
       if (!controls || cinematic === !!on) return;
       cinematic = !!on;
       controls.enabled = !cinematic;
+      resize();
       if (!cinematic) { camera.position.copy(defaultCam()); controls.target.set(0, 0, 0.8); camera.lookAt(controls.target); controls.update(); zoomOnFollow = !!SET.camFollow; }
       dirty = true;
     },

@@ -970,3 +970,58 @@ body.in-menu { overflow: hidden; }
 .ts-arrow { font-size: 22px; color: var(--neon); }
 .tnote { background: #10201a; color: var(--cream); border: 1px solid var(--line); }
 #view-btns .btn.on { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 12px #00f17755; }
+
+/* =====================================================================
+   PLEIN ÉCRAN : le plateau occupe tout l'écran, les panneaux flottent par-dessus
+   ===================================================================== */
+body { overflow: hidden; }
+#app { position: fixed; inset: 0; padding: 0; display: block; height: auto; }
+#board-wrap { position: absolute; inset: 0; }
+#board { width: 100%; height: 100%; aspect-ratio: auto; min-width: 0; border: 0; border-radius: 0; box-shadow: none; }
+/* le plateau 2D (mode léger) reste carré, centré dans la zone libre */
+#board.board2d {
+  position: absolute; aspect-ratio: 1; height: auto;
+  width: min(calc(100vh - var(--inset-b, 0px) - 24px), calc(100vw - var(--inset-r, 0px) - 24px));
+  left: calc((100vw - var(--inset-r, 0px)) / 2); top: calc((100vh - var(--inset-b, 0px)) / 2); transform: translate(-50%, -50%);
+  border: 3px solid var(--bg); border-radius: 6px;
+}
+#side {
+  position: absolute; top: 12px; right: 12px; bottom: 12px; width: 370px; max-height: none;
+  overflow-y: auto; overscroll-behavior: contain; z-index: 8; gap: 8px; padding: 0; scrollbar-width: thin;
+}
+#side .panel { background: #0a1512e0; backdrop-filter: blur(8px); }
+#side #log { flex: 0 0 auto; min-height: 120px; max-height: 260px; }
+.sheet-handle { display: none; }
+#board-tools { top: 12px; right: calc(var(--inset-r, 0px) + 12px); }
+#view-btns { right: calc(var(--inset-r, 0px) + 12px); bottom: calc(var(--inset-b, 0px) + 12px); }
+#fx-layer { inset: 0 var(--inset-r, 0px) var(--inset-b, 0px) 0; }
+#money-stack { left: calc((100% - var(--inset-r, 0px)) / 2); }
+#invites { left: calc((100vw - var(--inset-r, 0px)) / 2); }
+
+/* téléphone en portrait : le panneau devient un tiroir en bas de l'écran */
+@media (max-width: 760px) and (orientation: portrait) {
+  #side {
+    top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 42vh; max-height: 42dvh;
+    padding: 4px 8px calc(8px + env(safe-area-inset-bottom)); gap: 6px;
+    background: #01090bf2; border-top: 2px solid var(--neon); border-radius: 18px 18px 0 0;
+    box-shadow: 0 -10px 30px #000a; transition: max-height .25s ease;
+  }
+  #side.expanded { max-height: 84vh; max-height: 84dvh; }
+  .sheet-handle { display: grid; place-items: center; position: sticky; top: 0; z-index: 2; height: 22px; border: 0; background: #01090bf2; cursor: pointer; padding: 0; }
+  .sheet-handle i { width: 46px; height: 5px; border-radius: 3px; background: #3c5a4a; }
+  #side .side-head { display: none; }
+  #side .panel { padding: 8px 10px; border-radius: 12px; }
+  #side .panel h2 { font-size: 11px; margin-bottom: 4px; }
+  .turn-title { font-size: 15px; }
+  .btn.big { padding: 10px 14px; font-size: 16px; }
+  #side #log { max-height: 180px; }
+  #board-tools { top: max(10px, env(safe-area-inset-top)); right: 10px; }
+}
+
+/* téléphone en paysage : panneau étroit à droite */
+@media (orientation: landscape) and (max-height: 540px) {
+  #app { padding: 0; height: auto; }
+  #board { width: 100%; height: 100%; }
+  #side { top: 6px; right: 6px; bottom: 6px; width: min(330px, 42vw); max-height: none; flex: none; }
+  #side .side-head { display: none; }
+}

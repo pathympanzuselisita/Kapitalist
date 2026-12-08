@@ -247,6 +247,66 @@ const Board3D = (() => {
       const label = textSprite('POINCA', '#00f177', 'rgba(0,0,0,0)', 0.22); label.position.set(0, 1.62, -0.12); g.add(label);
       return g;
     },
+    eiffel() { // la tour Eiffel (Paris)
+      const g = grp(flat(0.85, 0.85, '#ded6c3'));
+      const C = '#7a6a55';
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const leg = box(0.07, 0.5, 0.07, C, sx * 0.17, 0, -0.12 + sz * 0.17);
+        leg.rotation.z = sx * 0.3; leg.rotation.x = -sz * 0.3; leg.position.x = sx * 0.12; leg.position.z = -0.12 + sz * 0.12; g.add(leg);
+      }
+      g.add(box(0.3, 0.04, 0.3, C, 0, 0.42, -0.12));
+      g.add(cyl(0.07, 0.15, 0.42, C, 0, 0.48, -0.12, 4));
+      g.add(box(0.17, 0.03, 0.17, C, 0, 0.9, -0.12));
+      g.add(cyl(0.012, 0.07, 0.55, C, 0, 0.93, -0.12, 4));
+      g.add(cyl(0.006, 0.006, 0.12, '#cfcfcf', 0, 1.48, -0.12, 4));
+      g.children.slice(1).forEach(c => { if (c.geometry && c.geometry.type === 'CylinderGeometry') c.rotation.y = Math.PI / 4; });
+      g.add(cyl(0.1, 0.11, 0.04, '#cfc8b8', 0, 0, 0.3, 14), cyl(0.015, 0.015, 0.12, '#9cd3f5', 0, 0.04, 0.3, 6));
+      const label = textSprite('PARIS', '#00f177', 'rgba(0,0,0,0)', 0.22); label.position.set(0, 1.78, -0.12); g.add(label);
+      return g;
+    },
+    arche() { // la Grande Arche et les tours de La Défense
+      const g = grp(flat(0.85, 0.85, '#e9e6de'));
+      const W = '#f4f4f0';
+      g.add(box(0.09, 0.62, 0.24, W, -0.22, 0, 0.05), box(0.09, 0.62, 0.24, W, 0.22, 0, 0.05));
+      g.add(box(0.53, 0.09, 0.24, W, 0, 0.62, 0.05), box(0.53, 0.05, 0.24, W, 0, 0, 0.05));
+      const mat = windowsMaterial();
+      [[-0.3, 1.0, -0.33], [0.05, 1.25, -0.35], [0.3, 0.85, -0.3]].forEach(([x, h, z]) => {
+        const m = new T.Mesh(new T.BoxGeometry(0.16, h, 0.14), mat); m.position.set(x, h / 2, z); g.add(m);
+      });
+      return g;
+    },
+    stadium() { // le Stade de France
+      const g = grp();
+      const outer = cyl(0.42, 0.4, 0.13, '#e3e3df', 0, 0, 0, 28); outer.scale.set(1, 1, 0.8); g.add(outer);
+      const roof = mesh(new T.RingGeometry(0.27, 0.45, 28), '#f6f6f2', 0, 0.19, 0, { side: T.DoubleSide }); roof.rotation.x = -Math.PI / 2; roof.scale.set(1, 0.82, 1); g.add(roof);
+      const pitch = cyl(0.3, 0.3, 0.01, '#3f9e4d', 0, 0.13, 0, 24); pitch.scale.set(1, 1, 0.75); g.add(pitch);
+      g.add(box(0.006, 0.003, 0.3, COL.white, 0, 0.14, 0), cyl(0.05, 0.05, 0.003, '#7fc48a', 0, 0.141, 0, 16));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(0.006, 0.006, 0.22, '#8d9399', sx * 0.38, 0.0, sz * 0.3, 4));
+      return g;
+    },
+    donjon(o = {}) { // donjon médiéval (Vincennes, tour César)
+      const { wall = COL.stone, roofC = COL.slate } = o;
+      const g = grp(flat(0.85, 0.85, '#9fd38a'));
+      g.add(box(0.3, 0.66, 0.3, wall, 0, 0, -0.08));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        g.add(cyl(0.065, 0.065, 0.72, wall, sx * 0.15, 0, -0.08 + sz * 0.15, q.seg));
+        g.add(cone(0.08, 0.14, roofC, sx * 0.15, 0.72, -0.08 + sz * 0.15, q.seg));
+      }
+      for (let k = 0; k < 4; k++) g.add(box(0.05, 0.05, 0.05, wall, -0.09 + k * 0.06, 0.66, 0.07));
+      g.add(box(0.75, 0.14, 0.04, wall, 0, 0, 0.32), box(0.06, 0.14, 0.6, wall, -0.36, 0, 0.03), box(0.06, 0.14, 0.6, wall, 0.36, 0, 0.03)); // enceinte
+      return g;
+    },
+    versailles() { // le château de Versailles et ses jardins
+      const g = grp(flat(0.85, 0.42, '#8fcf7c', 0, 0.004, 0.2));
+      const W = '#efe3c6', Rf = '#4a5560', G = COL.gold;
+      g.add(box(0.5, 0.24, 0.2, W, 0, 0, -0.26), box(0.52, 0.06, 0.22, Rf, 0, 0.24, -0.26));
+      for (const s of [-1, 1]) g.add(box(0.14, 0.22, 0.42, W, s * 0.33, 0, -0.1), box(0.15, 0.05, 0.43, Rf, s * 0.33, 0.22, -0.1));
+      g.add(box(0.5, 0.012, 0.012, G, 0, 0.3, -0.155, { metalness: 0.7, roughness: 0.3 }));
+      g.add(box(0.36, 0.08, 0.012, G, 0, 0, 0.13, { metalness: 0.7, roughness: 0.3 })); // grille dorée
+      g.add(cyl(0.07, 0.08, 0.03, '#ccc', 0, 0, 0.28, 12), cyl(0.012, 0.012, 0.09, '#9cd3f5', 0, 0.03, 0.28, 6));
+      if (q.deco) for (const s of [-1, 1]) g.add(tree(s * 0.3, 0.32, 0.7, true));
+      return g;
+    },
     riverChurch() {
       const g = grp(flat(0.9, 0.3, COL.water, 0, 0.004, 0.3, { roughness: 0.2 }));
       const c = church({ len: 0.55, wid: 0.32, h: 0.24, th: 0.46, spire: 0.32 });
@@ -329,7 +389,8 @@ const Board3D = (() => {
     ctx.beginPath(); ctx.moveTo(-3.6 * px, 2.6 * px); ctx.bezierCurveTo(-1.5 * px, 3.6 * px, -0.5 * px, 1.6 * px, 1.4 * px, 3.6 * px); ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#53a56c'; ctx.font = `italic 700 ${0.24 * px}px "Saira", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText("l'Oise", 2.4 * px, -2.15 * px); ctx.fillText('la Seine', -2.1 * px, 3.45 * px);
+    const RV = (BOARDS[BOARD_ID] || BOARDS['95']).rivers;
+    ctx.fillText(RV[0], 2.4 * px, -2.15 * px); ctx.fillText(RV[1], -2.1 * px, 3.45 * px);
     // pioches de cartes
     [[-2.35, -2.35, '#00f177', '#01090b', '🍀', 'COUP DE BOL'], [2.35, 2.35, '#fcf2da', '#01090b', '📦', 'CAISSE DES DÉPÔTS']].forEach(([x, y, col, ink, e, t]) => {
       ctx.save(); ctx.translate(x * px, y * px); ctx.rotate(-Math.PI / 4);

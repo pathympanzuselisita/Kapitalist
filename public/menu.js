@@ -230,11 +230,21 @@ const Menu = (() => {
           : `<button class="btn alt sm" data-act="m-go" data-arg="friends">👥 Ajouter des amis</button>`}
           <button class="btn alt sm" data-act="m-ngbot" ${full ? 'disabled' : ''}>+ Ordinateur</button>
         </div>
+        <h3>Plateau</h3>
+        ${boardPick()}
         <h3>Règles</h3>
         <label class="opt fp-opt"><input type="checkbox" id="opt-fp" ${SET.freeParking !== false ? 'checked' : ''}><span><b>🅿️ Parc gratuit</b><small>Les taxes et les amendes vont dans une cagnotte ; le joueur qui s'arrête sur Parking gratuit remporte tout.</small></span></label>
         <button class="mbtn primary" data-act="m-start" ${ngRows.length < 2 ? 'disabled' : ''}>🎲 Lancer la partie</button>`;
     },
   };
+
+  // Choix du plateau (Val-d'Oise, Île-de-France…)
+  function boardPick() {
+    const cur = BOARDS[SET.board] ? SET.board : '95';
+    return `<div class="board-pick">${Object.entries(BOARDS).map(([id, b]) => `<label class="bp ${id === cur ? 'on' : ''}">
+      <input type="radio" name="opt-board" value="${id}" ${id === cur ? 'checked' : ''}>
+      <span class="bp-emo">${b.emoji}</span><span class="bp-txt"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></label>`).join('')}</div>`;
+  }
 
   SCREENS.online = () => `
     <p class="m-note">Chacun joue depuis son téléphone ou son ordinateur. Créez un salon et invitez vos amis, ou rejoignez celui d'un ami avec son code.</p>
@@ -278,7 +288,7 @@ const Menu = (() => {
             <div><b>${esc(f.pseudo)} ${f.online ? '<span class="m-online-dot"></span>' : ''}</b><small>${f.online ? 'En ligne' : 'Hors ligne : envoyez-lui le code'}</small></div>
             <span class="m-actions"><button class="btn ok sm" data-act="net-invite" data-arg="${f.id}" ${f.online ? '' : 'disabled'}>Inviter</button></span></li>`).join('')}</ul>`
           : `<p class="m-empty">Ajoutez des amis pour les inviter, ou partagez le code du salon.</p>`}` : ''}
-      ${host ? `<h3>Règles</h3><label class="opt fp-opt"><input type="checkbox" id="opt-fp" ${SET.freeParking !== false ? 'checked' : ''}><span><b>🅿️ Parc gratuit</b><small>Les taxes et les amendes vont dans une cagnotte ; le joueur qui s'arrête sur Parking gratuit remporte tout.</small></span></label>` : ''}
+      ${host ? `<h3>Plateau</h3>${boardPick()}<h3>Règles</h3><label class="opt fp-opt"><input type="checkbox" id="opt-fp" ${SET.freeParking !== false ? 'checked' : ''}><span><b>🅿️ Parc gratuit</b><small>Les taxes et les amendes vont dans une cagnotte ; le joueur qui s'arrête sur Parking gratuit remporte tout.</small></span></label>` : ''}
       ${host ? `<button class="mbtn primary" data-act="net-start" ${total < 2 ? 'disabled' : ''}>🎲 Lancer la partie</button>`
         : '<p class="m-wait">⏳ En attente du lancement par l\'hôte…</p>'}
       <div class="m-row"><button class="mbtn" data-act="net-leave">🚪 Quitter le salon</button></div>`;
@@ -353,7 +363,7 @@ const Menu = (() => {
       if (S && S.phase !== 'gameover' && !confirm('Abandonner la partie en cours ?')) return;
       Net.leaveQuiet();
       hide();
-      newGame(ngRows.map(r => ({ name: r.name, token: r.token, bot: r.kind === 'bot', accountId: r.accountId || null, photo: r.photo || null })), { freeParking: SET.freeParking !== false });
+      newGame(ngRows.map(r => ({ name: r.name, token: r.token, bot: r.kind === 'bot', accountId: r.accountId || null, photo: r.photo || null })), { freeParking: SET.freeParking !== false, board: SET.board || '95' });
     },
   };
 

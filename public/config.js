@@ -26,8 +26,8 @@ const prop = (name, group, price, rent) => ({ type: 'prop', name, group, price, 
 const CHANCE_SP = { type: 'chance', name: 'Coup de bol' };
 const CHEST_SP = { type: 'chest', name: 'Caisse des dépôts' };
 
-// 44 cases : 4 coins + 10 cases par côté
-const SPACES = [
+// 44 cases : 4 coins + 10 cases par côté — plateau Val-d'Oise
+const SPACES_95 = [
   /* 0 */ { type: 'go', name: 'Départ' },
   /* 1 */ prop('Sarcelles', 0, 60, [2, 10, 30, 90, 160, 250]),
   /* 2 */ CHEST_SP,
@@ -76,7 +76,7 @@ const SPACES = [
 
 /* Lieux emblématiques affichés en 3D à côté de chaque case.
    model = nom du modèle 3D (voir board3d.js), shift = décalage le long du côté. */
-const LANDMARKS = {
+const LANDMARKS_95 = {
   1:  { name: 'Les grands ensembles', model: 'towers', shift: 0.8 },
   3:  { name: 'Église Saint-Martin', model: 'church', opts: { spire: 0.3 } },
   5:  { name: 'Le RER', model: 'train' },
@@ -110,6 +110,66 @@ const LANDMARKS = {
   43: { name: 'Poinca', model: 'poinca' },
 };
 
+/* ======================= PLATEAU ÎLE-DE-FRANCE =======================
+   Même disposition que le plateau du Val-d'Oise (mêmes prix et loyers),
+   avec les villes d'Île-de-France. Paris remplace Poinca. */
+const IDF_NAMES = {
+  1: 'Clichy-sous-Bois', 3: 'Grigny', 5: 'Gare du Nord',
+  6: 'Aubervilliers', 8: 'Bobigny', 9: 'Saint-Denis', 10: { name: "Électricité d'Île-de-France", icon: '💡' },
+  12: 'Évry-Courcouronnes', 14: 'Créteil', 15: 'Nanterre', 16: 'Gare de Lyon',
+  17: 'Vitry-sur-Seine', 19: 'Ivry-sur-Seine', 20: 'Montreuil',
+  23: 'Meaux', 25: 'Melun', 26: 'Fontainebleau', 27: 'Gare Saint-Lazare',
+  28: 'Rambouillet', 29: 'Provins', 30: { name: 'Eau de Paris', icon: '🚰' }, 31: 'Saint-Germain-en-Laye',
+  34: 'Vincennes', 35: 'Boulogne-Billancourt', 36: 'Issy-les-Moulineaux', 37: 'Gare Montparnasse',
+  38: 'Saint-Cloud', 39: 'Rueil-Malmaison', 41: 'Versailles', 42: 'Neuilly-sur-Seine', 43: 'Paris',
+};
+const SPACES_IDF = SPACES_95.map((sp, i) => {
+  const n = IDF_NAMES[i];
+  return n ? Object.assign({}, sp, typeof n === 'string' ? { name: n } : n) : sp;
+});
+const LANDMARKS_IDF = {
+  1:  { name: 'Les tours du plateau', model: 'towers', shift: 0.8 },
+  3:  { name: 'La Grande Borne', model: 'towers' },
+  5:  { name: 'Le RER', model: 'train' },
+  6:  { name: 'Notre-Dame-des-Vertus', model: 'church', opts: { wall: '#ddd0b0', spire: 0.42 } },
+  8:  { name: 'La préfecture et ses tours', model: 'towers' },
+  9:  { name: 'Le Stade de France', model: 'stadium' },
+  10: { name: 'Ligne à haute tension', model: 'pylon' },
+  12: { name: 'La cathédrale de la Résurrection', model: 'church', shift: 0.8, opts: { wall: '#b5654a', roofC: '#8a8f94', th: 0.5, tw: 0.3, spire: 0, apse: true } },
+  14: { name: 'Les Choux de Créteil', model: 'towers' },
+  15: { name: 'La Grande Arche de La Défense', model: 'arche' },
+  16: { name: 'Le RER', model: 'train' },
+  17: { name: 'Les bords de Seine', model: 'bridge' },
+  19: { name: 'Église Saint-Pierre-Saint-Paul', model: 'church', opts: { len: 0.65, h: 0.26, th: 0.45, spire: 0.3 } },
+  20: { name: 'Les murs à pêches', model: 'orchard' },
+  23: { name: 'Cathédrale Saint-Étienne', model: 'cathedral' },
+  25: { name: 'La collégiale Notre-Dame sur la Seine', model: 'riverChurch' },
+  26: { name: 'Château de Fontainebleau', model: 'chateau', opts: { wall: '#efe6d2' } },
+  27: { name: 'Le RER', model: 'train' },
+  28: { name: 'Château de Rambouillet', model: 'chateau', opts: { wall: '#e3cfa8', pavilions: false } },
+  29: { name: 'La tour César', model: 'donjon', opts: { wall: '#d8c9a8' } },
+  30: { name: "Le château d'eau", model: 'waterTower' },
+  31: { name: 'Château de Saint-Germain', model: 'chateau', opts: { wall: '#d9a983', roofC: '#4f5862' } },
+  34: { name: 'Château de Vincennes', model: 'donjon' },
+  35: { name: "L'hippodrome de Longchamp", model: 'hippodrome' },
+  36: { name: 'Les tours du quartier d\'affaires', model: 'towers' },
+  37: { name: 'Le RER', model: 'train' },
+  38: { name: 'Le domaine de Saint-Cloud', model: 'lake' },
+  39: { name: 'Château de Malmaison', model: 'chateau', opts: { wall: '#f3eee4', roofC: '#3f4a55' } },
+  41: { name: 'Château de Versailles', model: 'versailles' },
+  42: { name: 'Église Saint-Jean-Baptiste', model: 'church', opts: { wall: '#ece3cf', gothic: true, spire: 0.45 } },
+  43: { name: 'La tour Eiffel', model: 'eiffel' },
+};
+
+/* =========================== CHOIX DU PLATEAU =========================== */
+const BOARDS = {
+  '95': { name: "Val-d'Oise", emoji: '🌳', desc: 'Sarcelles, Cergy, Enghien… jusqu\'à Poinca !', spaces: SPACES_95, landmarks: LANDMARKS_95, rivers: ["l'Oise", 'la Seine'] },
+  idf: { name: 'Île-de-France', emoji: '🗼', desc: 'Saint-Denis, Versailles, Fontainebleau… jusqu\'à Paris !', spaces: SPACES_IDF, landmarks: LANDMARKS_IDF, rivers: ['la Marne', 'la Seine'] },
+};
+let BOARD_ID = '95';
+const SPACES = SPACES_95.slice();
+const LANDMARKS = Object.assign({}, LANDMARKS_95);
+
 /* ============================ GÉOMÉTRIE ============================ */
 const N_SPACES = SPACES.length;   // 44
 const SIDE = N_SPACES / 4;        // 11 (coin + 10 cases)
@@ -120,6 +180,21 @@ const GRID = SIDE + 1;            // 12 cellules par côté
 const STATIONS = SPACES.map((s, i) => i).filter(i => SPACES[i].type === 'station');
 const UTILITIES = SPACES.map((s, i) => i).filter(i => SPACES[i].type === 'utility');
 const GROUP_MEMBERS = GROUPS.map((_, g) => SPACES.map((s, i) => i).filter(i => SPACES[i].type === 'prop' && SPACES[i].group === g));
+
+// Change de plateau (les tableaux sont modifiés sur place : le reste du jeu les lit directement)
+function useBoard(id) {
+  if (!BOARDS[id]) id = '95';
+  const B = BOARDS[id];
+  BOARD_ID = id;
+  SPACES.splice(0, SPACES.length, ...B.spaces);
+  Object.keys(LANDMARKS).forEach(k => delete LANDMARKS[k]);
+  Object.assign(LANDMARKS, B.landmarks);
+  const idx = t => SPACES.map((s, i) => i).filter(i => SPACES[i].type === t);
+  STATIONS.splice(0, STATIONS.length, ...idx('station'));
+  UTILITIES.splice(0, UTILITIES.length, ...idx('utility'));
+  GROUPS.forEach((_, g) => GROUP_MEMBERS[g].splice(0, GROUP_MEMBERS[g].length, ...idx('prop').filter(i => SPACES[i].group === g)));
+  return id;
+}
 
 // [ligne, colonne] de 1 à GRID ; Départ en bas à droite
 function gridPos(i) {

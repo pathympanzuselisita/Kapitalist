@@ -7,30 +7,31 @@
 /* =============================== CARTES =============================== */
 const CHANCE = [
   { t: 'Avancez jusqu\'à la case Départ.', f: p => moveTo(p, 0) },
-  { t: 'Rendez-vous à Poinca.', f: p => moveTo(p, 43) },
-  { t: 'Balade en forêt de Montmorency : avancez jusqu\'à La Collégiale. Si vous passez par la case Départ, recevez 200 €.', f: p => moveTo(p, 42) },
-  { t: 'Rendez-vous à Cergy. Si vous passez par la case Départ, recevez 200 €.', f: p => moveTo(p, 23) },
-  { t: 'Cueillette de poires : rendez-vous à Groslay. Si vous passez par la case Départ, recevez 200 €.', f: p => moveTo(p, 14) },
+  { t: 'Rendez-vous à Poinca.', idf: 'Rendez-vous à Paris.', f: p => moveTo(p, 43) },
+  { t: 'Balade en forêt de Montmorency : avancez jusqu\'à La Collégiale. Si vous passez par la case Départ, recevez 200 €.', idf: 'Balade au bois de Boulogne : avancez jusqu\'à Neuilly-sur-Seine. Si vous passez par la case Départ, recevez 200 €.', f: p => moveTo(p, 42) },
+  { t: 'Rendez-vous à Cergy. Si vous passez par la case Départ, recevez 200 €.', idf: 'Dégustation de brie : rendez-vous à Meaux. Si vous passez par la case Départ, recevez 200 €.', f: p => moveTo(p, 23) },
+  { t: 'Cueillette de poires : rendez-vous à Groslay. Si vous passez par la case Départ, recevez 200 €.', idf: 'Shopping au centre commercial : rendez-vous à Créteil. Si vous passez par la case Départ, recevez 200 €.', f: p => moveTo(p, 14) },
   { t: 'Prenez le RER : avancez jusqu\'à la gare la plus proche. Si elle appartient à un joueur, payez-lui le double du loyer.',
     f: p => moveTo(p, STATIONS.find(x => x > p.pos) ?? STATIONS[0], { doubleRent: true }) },
-  { t: 'Bouchon sur l\'A15 ! Reculez de 3 cases.', f: p => moveBack(p, 3) },
-  { t: 'Contrôle sans ticket dans le RER : allez directement en prison.', f: p => goJail(p) },
+  { t: 'Bouchon sur l\'A15 ! Reculez de 3 cases.', idf: 'Bouchon sur le périphérique ! Reculez de 3 cases.', f: p => moveBack(p, 3) },
+  { t: 'Contrôle sans ticket dans le RER : allez directement en prison.', idf: 'Contrôle sans ticket dans le métro : allez directement en prison.', f: p => goJail(p) },
   { t: 'Libéré de prison ! Cette carte peut être conservée.', keep: true, f: () => {} },
-  { t: 'Amende pour stationnement gênant à Enghien : payez 20 €.', f: p => charge(p, 20, POT) },
-  { t: 'Excès de vitesse sur la N184 : payez 15 €.', f: p => charge(p, 15, POT) },
-  { t: 'Vous gagnez le tournoi de pétanque de Taverny : recevez 100 €.', f: p => gain(p, 100) },
+  { t: 'Amende pour stationnement gênant à Enghien : payez 20 €.', idf: 'Amende pour stationnement gênant à Vincennes : payez 20 €.', f: p => charge(p, 20, POT) },
+  { t: 'Excès de vitesse sur la N184 : payez 15 €.', idf: 'Excès de vitesse sur l\'A86 : payez 15 €.', f: p => charge(p, 15, POT) },
+  { t: 'Vous gagnez le tournoi de pétanque de Taverny : recevez 100 €.', idf: 'Vous terminez le marathon de Paris : recevez 100 €.', f: p => gain(p, 100) },
   { t: 'Votre placement rapporte : recevez 50 €.', f: p => gain(p, 50) },
   { t: 'Ravalement de façade obligatoire : payez 25 € par maison et 100 € par hôtel.', f: p => repairs(p, 25, 100) },
   { t: 'Vous organisez la fête des voisins : payez 50 € à chaque joueur.', f: p => alive().filter(o => o !== p).forEach(o => charge(p, 50, o.id)) },
   // carte très rare : quand elle sort du paquet, elle n'est jouée qu'une fois sur 6 (sinon elle repart sous le paquet)
   { t: '🌪️ TEMPÊTE ! Une tempête ravage le Val-d\'Oise : toutes vos maisons et tous vos hôtels sont détruits. Vos villes redeviennent des terrains nus.',
+    idf: '🌪️ TEMPÊTE ! Une tempête ravage l\'Île-de-France : toutes vos maisons et tous vos hôtels sont détruits. Vos villes redeviennent des terrains nus.',
     rare: 1 / 6, f: p => storm(p) },
 ];
 
 const CHEST = [
   { t: 'Erreur de la banque en votre faveur : recevez 200 €.', f: p => gain(p, 200) },
   { t: 'Consultation chez le médecin : payez 50 €.', f: p => charge(p, 50) },
-  { t: 'Vous vendez vos légumes au marché de Pontoise : recevez 50 €.', f: p => gain(p, 50) },
+  { t: 'Vous vendez vos légumes au marché de Pontoise : recevez 50 €.', idf: 'Vous vendez vos légumes au marché de Rungis : recevez 50 €.', f: p => gain(p, 50) },
   { t: 'Libéré de prison ! Cette carte peut être conservée.', keep: true, f: () => {} },
   { t: 'Allez en prison. Ne passez pas par la case Départ.', f: p => goJail(p) },
   { t: 'C\'est votre anniversaire : chaque joueur vous offre 10 €.', f: p => alive().filter(o => o !== p).forEach(o => charge(o, 10, p.id)) },
@@ -38,12 +39,12 @@ const CHEST = [
   { t: 'Votre assurance vie arrive à échéance : recevez 100 €.', f: p => gain(p, 100) },
   { t: 'Frais de scolarité : payez 50 €.', f: p => charge(p, 50) },
   { t: 'Vous héritez de 100 €.', f: p => gain(p, 100) },
-  { t: '2e prix au concours de cuisine de Sannois : recevez 10 €.', f: p => gain(p, 10) },
+  { t: '2e prix au concours de cuisine de Sannois : recevez 10 €.', idf: '2e prix au concours de cuisine de Melun : recevez 10 €.', f: p => gain(p, 10) },
   { t: 'Travaux de voirie : payez 40 € par maison et 115 € par hôtel.', f: p => repairs(p, 40, 115) },
   { t: 'Retournez à la case Départ et recevez 200 €.', f: p => moveTo(p, 0) },
-  { t: 'Cotisation au club de foot d\'Argenteuil : payez 100 €.', f: p => charge(p, 100) },
-  { t: 'Vous vendez vos bibelots à la brocante de L\'Isle-Adam : recevez 25 €.', f: p => gain(p, 25) },
-  { t: 'Vous gagnez au casino d\'Enghien : recevez 150 €.', f: p => gain(p, 150) },
+  { t: 'Cotisation au club de foot d\'Argenteuil : payez 100 €.', idf: 'Cotisation au club de foot de Créteil : payez 100 €.', f: p => charge(p, 100) },
+  { t: 'Vous vendez vos bibelots à la brocante de L\'Isle-Adam : recevez 25 €.', idf: 'Vous vendez vos bibelots aux puces de Saint-Ouen : recevez 25 €.', f: p => gain(p, 25) },
+  { t: 'Vous gagnez au casino d\'Enghien : recevez 150 €.', idf: 'Vous gagnez au casino de Forges-les-Bains : recevez 150 €.', f: p => gain(p, 150) },
 ];
 
 const TOKENS = ['🚗', '🐕', '🎩', '🚲', '🥐', '⚽', '🛴', '🐈', '🚀', '🦊'];
@@ -100,6 +101,7 @@ const fx = e => FX.push(e);
 function newGame(cfg, rules = {}) {
   S = {
     v: 2,
+    board: useBoard(rules.board || '95'),
     rules: { freeParking: !!rules.freeParking }, pot: 0,
     players: cfg.map((c, k) => ({
       id: k, name: c.name, token: c.token, color: PCOLORS[k], bot: c.bot, accountId: c.accountId || null, photo: c.photo || null,
@@ -276,9 +278,10 @@ function drawCard(type, p) {
   while (cards[idx].rare && Math.random() > cards[idx].rare) { deck.push(idx); idx = deck.shift(); }
   const card = cards[idx];
   if (card.keep) p.jailCards.push({ type, idx }); else deck.push(idx);
-  S.card = { type, text: card.t };
-  fx({ t: 'card', type, text: card.t, pid: p.id });
-  log(`${type === 'chance' ? '🍀 Coup de bol' : '📦 Caisse des dépôts'} — ${p.name} : « ${card.t} »`);
+  const text = card[BOARD_ID] || card.t; // texte adapté au plateau
+  S.card = { type, text };
+  fx({ t: 'card', type, text, pid: p.id });
+  log(`${type === 'chance' ? '🍀 Coup de bol' : '📦 Caisse des dépôts'} — ${p.name} : « ${text} »`);
   moneyReason = type === 'chance' ? 'Coup de bol' : 'Caisse des dépôts';
   card.f(p);
   moneyReason = '';
@@ -629,6 +632,7 @@ function updateTradeSummary() {
   const go = $('#tr-go');
   // un joueur en dette (argent négatif) peut quand même échanger, sans donner d'argent
   if (go) go.disabled = empty || trade.ma > Math.max(0, A.money) || trade.mb > Math.max(0, B.money);
+  liveDraft();
 }
 
 function tradePick(arg) {
@@ -652,7 +656,44 @@ document.addEventListener('input', e => {
   updateTradeSummary();
 });
 
+/* --- Échanges en direct : en ligne, tout le monde voit l'échange se construire --- */
+let tradeDrafting = false, draftTimer = null;
+function liveDraft() {
+  if (!Net.active || !trade) return;
+  tradeDrafting = true;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => { if (tradeDrafting && trade) Net.act('tdraft', { b: trade.b, offer: readOffer() }); }, 120);
+}
+function cancelDraft() {
+  if (!tradeDrafting) return;
+  tradeDrafting = false; clearTimeout(draftTimer);
+  if (Net.active) Net.act('tdraft', null);
+}
+const liveSeen = {};
+function renderLiveTrade() {
+  let el = $('#live-trade');
+  const L = S && Net.active ? S.tradeLive : null;
+  let show = !!(L && S.players[L.a] && S.players[L.b]);
+  if (show) {
+    const A = S.players[L.a], B = S.players[L.b], key = `${L.id}:${L.status}`;
+    if (!liveSeen[key]) liveSeen[key] = Date.now();
+    const final = L.status === 'accepted' || L.status === 'refused';
+    if (final && Date.now() - liveSeen[key] > 4500) show = false;
+    if (final && !el.dataset.timer) el.dataset.timer = setTimeout(() => { el.dataset.timer = ''; renderLiveTrade(); }, 4600);
+    if (!final && localHuman(A)) show = false;                       // le proposeur a déjà sa fenêtre d'échange
+    if (L.status === 'pending' && localHuman(B)) show = false;       // le destinataire a la fenêtre pour répondre
+    if (show) {
+      const label = { draft: `<i class="lt-dot"></i> ${esc(A.name)} prépare un échange…`, pending: `⏳ En attente de la réponse de ${esc(B.name)}`,
+        accepted: '✅ Échange accepté !', refused: '❌ Échange refusé' }[L.status] || '';
+      el.className = `live-trade ${L.status}`;
+      el.innerHTML = `<div class="lt-h"><b>🤝 Échange en direct</b><span>${label}</span></div>${describeOffer(A, B, L.offer || { giveA: [], giveB: [], ma: 0, mb: 0 })}`;
+    }
+  }
+  el.hidden = !show;
+}
+
 function proposeTrade() {
+  tradeDrafting = false; clearTimeout(draftTimer);
   const A = S.players[trade.a], B = S.players[trade.b];
   const offer = readOffer();
   if (!offer.giveA.length && !offer.giveB.length && !offer.ma && !offer.mb) return alert('L\'échange est vide.');
@@ -838,6 +879,7 @@ function resetRenderer() {
   return resetChain;
 }
 async function doResetRenderer() {
+  useBoard(S ? S.board || '95' : SET.board || '95');
   const el = $('#board');
   if (R) R.dispose();
   R = null;
@@ -887,6 +929,8 @@ if (window.ResizeObserver) new ResizeObserver(() => updateInsets()).observe($('#
 function render() {
   if (!S) return;
   if (busy) return;
+  // partie sur un autre plateau que celui affiché (reprise, partie en ligne) : on reconstruit
+  if ((S.board || '95') !== BOARD_ID) { useBoard(S.board || '95'); resetRenderer().then(render); return; }
   if (Net.active && Net.isHost()) Net.pushState(FX.slice());
   if (FX.length && SET.anim && R) { playFX(); return; }
   FX.forEach(e => { if (e.t === 'sound') Sound.sfx(e.name); else if (e.t === 'dice') Sound.sfx('dice'); else if (e.t === 'money') floatMoney(e.pid, e.amount, e.reason); else if (e.t === 'walk') (e.money || []).forEach(m => floatMoney(m.pid, m.amount, m.reason)); });
@@ -908,7 +952,7 @@ function fullRender() {
   shownPot = S.pot || 0;
   if (R && R.setPot) R.setPot(fpOn() ? shownPot : null);
   if (R && R.follow) R.follow(S.phase === 'gameover' ? S.winner : S.turn);
-  renderPlayers(); renderControls(); renderLog();
+  renderPlayers(); renderControls(); renderLog(); renderLiveTrade();
   if (!Net.active || Net.isHost()) save();
   scheduleBot();
   Sound.setInGame(S.phase !== 'gameover' && !Menu.isOpen());
@@ -1246,7 +1290,7 @@ function openModal(html, locked = false, cls = '') {
   $('#modal').classList.remove('hidden');
   $('#modal').dataset.locked = locked ? '1' : '';
 }
-function closeModal() { $('#modal').classList.add('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); cancelDraft(); }
 
 function showDeed(i) {
   const sp = SPACES[i];
@@ -1321,7 +1365,7 @@ function showRules() {
       <li>Un double = vous rejouez. Trois doubles d'affilée = prison.</li>
       <li>Passer par Départ rapporte ${fmt(GO_SALARY)}.</li>
       <li>Si vous ne pouvez pas payer : vendez des bâtiments (moitié prix) ou hypothéquez. Sinon c'est la faillite.</li>
-      <li>${S && fpOn() ? '<b>Parc gratuit (activé)</b> : les taxes et les amendes (impôts, taxe de luxe, sortie de prison, contraventions) vont dans une cagnotte ; le joueur qui s\'arrête sur Parking gratuit la remporte en entier.</li><li>' : ''}Le dernier joueur encore en jeu gagne. Les propriétés les plus chères : <b>La Collégiale</b> et <b>Poinca</b> !</li>
+      <li>${S && fpOn() ? '<b>Parc gratuit (activé)</b> : les taxes et les amendes (impôts, taxe de luxe, sortie de prison, contraventions) vont dans une cagnotte ; le joueur qui s\'arrête sur Parking gratuit la remporte en entier.</li><li>' : ''}Le dernier joueur encore en jeu gagne. Les propriétés les plus chères : <b>${esc(SPACES[42].name)}</b> et <b>${esc(SPACES[43].name)}</b> !</li>
     </ul>
     <p class="muted small">En 3D : faites glisser pour tourner autour du plateau, molette ou pincement pour zoomer, survolez une case pour voir son monument. La partie est sauvegardée automatiquement.</p>
     <div class="row end"><button class="btn" data-act="close">Compris</button></div>`);
@@ -1360,6 +1404,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'opt-fp') { SET.freeParking = e.target.checked; saveSettings(); return; }
+  if (e.target.name === 'opt-board') { SET.board = e.target.value; saveSettings(); if (!S) resetRenderer(); Menu.refresh(); return; }
   if (e.target.id !== 'set-muted') return;
   SET.muted = e.target.checked; saveSettings(); Sound.refresh(); updateSoundBtn();
 });

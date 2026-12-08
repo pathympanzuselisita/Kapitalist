@@ -102,7 +102,7 @@ const Net = (() => {
     }
     active = true;
     $('#chat').hidden = false;
-    newGame(cfg, { freeParking: SET.freeParking !== false });
+    newGame(cfg, { freeParking: SET.freeParking !== false, board: SET.board || '95' });
   }
   function endOnline() {
     active = false; pending = []; hostQueue.length = 0;
@@ -135,6 +135,7 @@ const Net = (() => {
   const OPS = () => ({ build, sell: sellHouse, mortgage, unmortgage });
   function hostAction(fromId, act, arg) {
     if (!S || S.phase === 'gameover') return;
+    if (act === 'tdraft') return hostDraft(fromId, arg); // aperçu en direct : jamais mis en attente
     if (busy) { hostQueue.push([fromId, act, arg]); return; }
     const p = S.players.find(x => !x.bot && !x.bankrupt && x.accountId === fromId);
     if (!p) return;
@@ -164,7 +165,9 @@ const Net = (() => {
         const pt = S.pendingTrade;
         if (!pt || S.players[pt.b] !== p) return;
         S.pendingTrade = null;
-        if (arg && validOffer(pt.a, pt.b, pt.offer)) {
+        const ok = arg && validOffer(pt.a, pt.b, pt.offer);
+        S.tradeLive = { id: pt.id, a: pt.a, b: pt.b, offer: pt.offer, status: ok ? 'accepted' : 'refused' };
+        if (ok) {
           trade = { a: pt.a, b: pt.b, offer: pt.offer }; execTrade();
           notice(pt.a, `✅ ${p.name} accepte votre échange.`);
         } else {
@@ -193,14 +196,40 @@ const Net = (() => {
     if (!S.players[b] || !validOffer(p.id, b, o)) return notice(p.id, 'Échange impossible.');
     o.giveA = o.giveA.map(Number); o.giveB = o.giveB.map(Number);
     const B = S.players[b];
+    const id = Date.now();
     if (B.bot) {
-      if (botAcceptsTrade(B, p, o)) { trade = { a: p.id, b, offer: o }; execTrade(); notice(p.id, `✅ ${B.name} accepte l'échange.`); }
+      S.tradeLive = { id, a: p.id, b, offer: o, status: botAcceptsTrade(B, p, o) ? 'accepted' : 'refused' };
+      if (S.tradeLive.status === 'accepted') { trade = { a: p.id, b, offer: o }; execTrade(); notice(p.id, `✅ ${B.name} accepte l'échange.`); }
       else { log(`${B.name} refuse l'échange proposé par ${p.name}.`); notice(p.id, `❌ ${B.name} refuse l'échange.`); }
     } else {
-      S.pendingTrade = { id: Date.now(), a: p.id, b, offer: o };
+      S.pendingTrade = { id, a: p.id, b, offer: o };
+      S.tradeLive = { id, a: p.id, b, offer: o, status: 'pending' };
       log(`🤝 ${p.name} propose un échange à ${B.name}…`);
     }
     render();
+  }
+  // Échange en cours de préparation : diffusé à tous les joueurs
+  function hostDraft(fromId, arg) {
+    const p = S.players.find(x => !x.bot && !x.bankrupt && x.accountId === fromId);
+    if (!p) return;
+    const L = S.tradeLive;
+    if (!arg) {
+      if (!L || L.a !== p.id || L.status !== 'draft') return;
+      S.tradeLive = null;
+    } else {
+      const b = +arg.b, o = arg.offer || {}, B = S.players[b];
+      if (!B || B.bankrupt || b === p.id) return;
+      const ta = tradables(p.id), tb = tradables(b);
+      const num = v => Math.max(0, Math.floor(+v || 0));
+      const offer = {
+        giveA: (Array.isArray(o.giveA) ? o.giveA : []).map(Number).filter(i => ta.includes(i)).slice(0, 30),
+        giveB: (Array.isArray(o.giveB) ? o.giveB : []).map(Number).filter(i => tb.includes(i)).slice(0, 30),
+        ma: Math.min(num(o.ma), Math.max(0, p.money)), mb: Math.min(num(o.mb), Math.max(0, B.money)),
+      };
+      S.tradeLive = { id: L && L.a === p.id && L.status === 'draft' ? L.id : Date.now(), a: p.id, b, offer, status: 'draft' };
+    }
+    pushState([]);
+    if (!busy) renderLiveTrade();
   }
   function notice(pid, text) {
     S.notices = (S.notices || []).slice(-10);

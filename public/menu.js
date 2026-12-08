@@ -288,7 +288,9 @@ const Menu = (() => {
             <div><b>${esc(f.pseudo)} ${f.online ? '<span class="m-online-dot"></span>' : ''}</b><small>${f.online ? 'En ligne' : 'Hors ligne : envoyez-lui le code'}</small></div>
             <span class="m-actions"><button class="btn ok sm" data-act="net-invite" data-arg="${f.id}" ${f.online ? '' : 'disabled'}>Inviter</button></span></li>`).join('')}</ul>`
           : `<p class="m-empty">Ajoutez des amis pour les inviter, ou partagez le code du salon.</p>`}` : ''}
-      ${!host ? `<h3>Plateau <small class="bp-note">choisi par l'hôte</small></h3>${boardPick(r.board, true)}` : ''}
+      ${!host ? `<h3>Plateau <small class="bp-note">choisi par l'hôte</small></h3>${boardPick(r.board, true)}
+        <h3>Règles <small class="bp-note">choisies par l'hôte</small></h3>
+        <div class="opt fp-opt ro ${r.freeParking !== false ? 'on' : 'off'}"><span class="fp-state">${r.freeParking !== false ? '✅' : '❌'}</span><span><b>🅿️ Parc gratuit ${r.freeParking !== false ? 'activé' : 'désactivé'}</b><small>${r.freeParking !== false ? 'Les taxes et les amendes vont dans une cagnotte ; le joueur qui s\'arrête sur Parking gratuit remporte tout.' : 'Les taxes et les amendes vont à la banque.'}</small></span></div>` : ''}
       ${host ? `<h3>Plateau</h3>${boardPick()}<h3>Règles</h3><label class="opt fp-opt"><input type="checkbox" id="opt-fp" ${SET.freeParking !== false ? 'checked' : ''}><span><b>🅿️ Parc gratuit</b><small>Les taxes et les amendes vont dans une cagnotte ; le joueur qui s'arrête sur Parking gratuit remporte tout.</small></span></label>` : ''}
       ${host ? `<button class="mbtn primary" data-act="net-start" ${total < 2 ? 'disabled' : ''}>🎲 Lancer la partie</button>`
         : '<p class="m-wait">⏳ En attente du lancement par l\'hôte…</p>'}

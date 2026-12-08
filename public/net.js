@@ -310,7 +310,8 @@ const Net = (() => {
   function syncBoard() {
     if (!room || room.status !== 'lobby') return;
     const mine = BOARDS[SET.board] ? SET.board : '95';
-    if (isHost()) { if ((room.board || '95') !== mine) send({ t: 'board', board: mine }); }
+    const fp = SET.freeParking !== false;
+    if (isHost()) { if ((room.board || '95') !== mine || (room.freeParking !== false) !== fp) send({ t: 'board', board: mine, freeParking: fp }); }
     else if (!S && BOARDS[room.board] && room.board !== BOARD_ID) { useBoard(room.board); SET.board = room.board; resetRenderer(); }
   }
 

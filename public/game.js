@@ -1403,7 +1403,7 @@ document.addEventListener('input', e => {
   if (id === 'set-sfx') Sound.sfx('coin');
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'opt-fp') { SET.freeParking = e.target.checked; saveSettings(); return; }
+  if (e.target.id === 'opt-fp') { SET.freeParking = e.target.checked; saveSettings(); Net.syncBoard(); return; }
   if (e.target.name === 'opt-board') { SET.board = e.target.value; saveSettings(); if (!S) resetRenderer(); Net.syncBoard(); Menu.refresh(); return; }
   if (e.target.id !== 'set-muted') return;
   SET.muted = e.target.checked; saveSettings(); Sound.refresh(); updateSoundBtn();

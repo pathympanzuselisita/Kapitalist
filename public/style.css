@@ -1082,3 +1082,7 @@ body { overflow: hidden; }
 .board-pick.ro .bp { cursor: default; }
 .board-pick.ro .bp:not(.on) { opacity: .45; }
 .bp-note { font-size: 12px; font-weight: 500; opacity: .7; font-style: normal; margin-left: 6px; }
+.fp-opt.ro { cursor: default; }
+.fp-opt.ro.on { border-color: rgba(0,241,119,.6); background: rgba(0,241,119,.08); }
+.fp-opt.ro.off { opacity: .7; }
+.fp-opt.ro .fp-state { font-size: 15px; line-height: 1.2; }

@@ -23,7 +23,7 @@ module.exports = function attachOnline({ server, db, sessionUser, meOf, TOKENS, 
     set.forEach(ws => { if (ws.readyState === 1) ws.send(data); });
   }
   const view = r => ({
-    code: r.code, hostId: r.hostId, status: r.status, bots: r.bots, board: r.board || '95',
+    code: r.code, hostId: r.hostId, status: r.status, bots: r.bots, board: r.board || '95', freeParking: r.freeParking !== false,
     members: r.members.map(m => ({ id: m.id, pseudo: m.pseudo, photo: m.photo, token: m.token, online: isOnline(m.id) })),
   });
   function broadcastRoom(r, extra = {}) { const v = view(r); r.members.forEach(m => sendTo(m.id, { t: 'room', room: v, ...extra })); }
@@ -115,11 +115,13 @@ module.exports = function attachOnline({ server, db, sessionUser, meOf, TOKENS, 
       r.bots = Math.max(0, Math.min(MAX_PLAYERS - r.members.length, Math.floor(+m.n || 0)));
       broadcastRoom(r);
     },
-    // plateau choisi par l'hôte, affiché aux invités dans le salon
+    // plateau et règles choisis par l'hôte, affichés aux invités dans le salon
     async board(uid, m, r) {
       if (!r || r.hostId !== uid || r.status !== 'lobby') return;
-      if (typeof m.board !== 'string' || !/^[a-z0-9]{1,12}$/.test(m.board) || r.board === m.board) return;
-      r.board = m.board;
+      if (typeof m.board !== 'string' || !/^[a-z0-9]{1,12}$/.test(m.board)) return;
+      const fp = m.freeParking !== false;
+      if (r.board === m.board && (r.freeParking !== false) === fp) return;
+      r.board = m.board; r.freeParking = fp;
       broadcastRoom(r);
     },
     async kick(uid, m, r) {

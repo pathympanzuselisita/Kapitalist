@@ -290,6 +290,13 @@ const Sound = (() => {
     card(t) { const s = noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(800, t); bp.frequency.exponentialRampToValueAtTime(4000, t + 0.25); const g = ctx.createGain(); env(g, t, 0.05, 0.25, 0.15, 0.08); s.connect(bp); bp.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + 0.6); },
     turn(t) { blip(midi(79), t, 0.15, 0.2); blip(midi(84), t + 0.12, 0.35, 0.2); },
     jail(t) { blip(midi(50), t, 0.25, 0.25, 'sawtooth'); blip(midi(45), t + 0.22, 0.4, 0.25, 'sawtooth'); },
+    storm(t) { // coup de tonnerre : grondement grave filtré + craquement
+      const n = noise(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1800, t); lp.frequency.exponentialRampToValueAtTime(120, t + 1.4);
+      const g = ctx.createGain(); env(g, t, 0.01, 0.55, 0.3, 1.2); n.connect(lp); lp.connect(g); g.connect(sfxBus); n.start(t); n.stop(t + 2);
+      const c = noise(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
+      const g2 = ctx.createGain(); env(g2, t, 0.002, 0.3, 0.05, 0.1); c.connect(hp); hp.connect(g2); g2.connect(sfxBus); c.start(t); c.stop(t + 0.3);
+    },
     win(t) { [72, 76, 79, 84].forEach((n, k) => blip(midi(n), t + k * 0.12, 0.3, 0.2, 'triangle')); },
   };
   function sfx(name) {

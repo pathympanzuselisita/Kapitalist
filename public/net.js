@@ -102,7 +102,7 @@ const Net = (() => {
     }
     active = true;
     $('#chat').hidden = false;
-    newGame(cfg);
+    newGame(cfg, { freeParking: SET.freeParking !== false });
   }
   function endOnline() {
     active = false; pending = []; hostQueue.length = 0;

@@ -13,6 +13,7 @@ const QUALITY = {
 const Board3D = (() => {
   let T, q, container, renderer, scene, camera, controls, ro, raf = 0;
   let dirty = true, logoImg = null;
+  let potGroup = null, potShown = undefined;
   let cinematic = false, cineT = 0, lastNow = 0;
   let followPid = -1, zoomOnFollow = false;  // caméra qui suit le pion du joueur actif
   const followWant = { v: null };
@@ -910,6 +911,34 @@ const Board3D = (() => {
       shown[pid] = to;
     },
     // le plateau ne se redessine plus quand le menu le recouvre (économise la batterie)
+    // Cagnotte du Parc gratuit : pile de billets + montant au-dessus de la case Parking
+    setPot(amount) {
+      if (!scene) return;
+      if (!potGroup) {
+        potGroup = new T.Group();
+        const [x, z] = tileXZ(2 * SIDE);
+        potGroup.position.set(x * 0.93, TOP, z * 0.93);
+        scene.add(potGroup);
+      }
+      if (amount === potShown) return;
+      potShown = amount;
+      while (potGroup.children.length) {
+        const c = potGroup.children.pop();
+        if (c.material && c.material.map) c.material.map.dispose();
+        if (c.material && c.isSprite) c.material.dispose();
+      }
+      if (amount === null) return;
+      const bills = Math.min(10, Math.ceil(amount / 100));
+      for (let k = 0; k < bills; k++) {
+        const b = box(0.36, 0.025, 0.2, k % 2 ? '#2e9e5b' : '#3cb66d', (k % 3 - 1) * 0.03, k * 0.027, (k % 2) * 0.03);
+        b.rotation.y = (k * 0.37) % 0.6 - 0.3; potGroup.add(b);
+      }
+      if (bills) potGroup.add(cyl(0.05, 0.05, 0.02, '#d9b43a', 0.22, 0, 0.12, 14, { metalness: 0.6, roughness: 0.3 }));
+      const label = textSprite(`💰 ${amount.toLocaleString('fr-FR')} €`, amount ? '#00f177' : '#93ab9d', 'rgba(1,9,11,0.78)', 0.3);
+      label.position.set(0, 0.55 + bills * 0.027, 0);
+      potGroup.add(label);
+      dirty = true;
+    },
     setInsets(right, bottom) {
       if (insets.right === right && insets.bottom === bottom) return;
       insets = { right, bottom };
@@ -946,7 +975,7 @@ const Board3D = (() => {
       if (tooltip) tooltip.remove();
       for (const k in tokens) delete tokens[k];
       for (const k in tileDyn) delete tileDyn[k];
-      prev = {};
+      prev = {}; potGroup = null; potShown = undefined;
       if (container) container.classList.remove('board3d');
       renderer = scene = camera = controls = null;
     },

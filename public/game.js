@@ -22,6 +22,9 @@ const CHANCE = [
   { t: 'Votre placement rapporte : recevez 50 €.', f: p => gain(p, 50) },
   { t: 'Ravalement de façade obligatoire : payez 25 € par maison et 100 € par hôtel.', f: p => repairs(p, 25, 100) },
   { t: 'Vous organisez la fête des voisins : payez 50 € à chaque joueur.', f: p => alive().filter(o => o !== p).forEach(o => charge(p, 50, o.id)) },
+  // carte très rare : quand elle sort du paquet, elle n'est jouée qu'une fois sur 6 (sinon elle repart sous le paquet)
+  { t: '🌪️ TEMPÊTE ! Une tempête ravage le Val-d\'Oise : toutes vos maisons et tous vos hôtels sont détruits. Vos villes redeviennent des terrains nus.',
+    rare: 1 / 6, f: p => storm(p) },
 ];
 
 const CHEST = [
@@ -61,7 +64,7 @@ function autoQuality() {
 }
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } }
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SET)); } catch (e) { /* ignoré */ } }
-const SET = Object.assign({ quality: null, anim: true, animSpeed: 'normale', botSpeed: 'normale', music: 40, sfx: 60, muted: false, camFollow: true }, loadSettings());
+const SET = Object.assign({ quality: null, anim: true, animSpeed: 'normale', botSpeed: 'normale', music: 40, sfx: 60, muted: false, camFollow: true, freeParking: true }, loadSettings());
 if (!QUALITY[SET.quality]) SET.quality = autoQuality();
 if (new URLSearchParams(location.search).has('rapide')) { SET.botSpeed = 'rapide'; SET.animSpeed = 'rapide'; }
 
@@ -94,9 +97,10 @@ const FX = [];
 const fx = e => FX.push(e);
 
 /* ============================ RÈGLES DU JEU ============================ */
-function newGame(cfg) {
+function newGame(cfg, rules = {}) {
   S = {
     v: 2,
+    rules: { freeParking: !!rules.freeParking }, pot: 0,
     players: cfg.map((c, k) => ({
       id: k, name: c.name, token: c.token, color: PCOLORS[k], bot: c.bot, accountId: c.accountId || null, photo: c.photo || null,
       money: START_MONEY, pos: 0, inJail: false, jailTurns: 0, jailCards: [], bankrupt: false, debtTo: -1,
@@ -133,12 +137,22 @@ let moneyReason = '';
 function moneyFx(pid, amount, reason, same) { if (amount) fx({ t: 'money', pid, amount, reason: reason || moneyReason || '', same: !!same }); }
 function gain(p, amt, reason) { p.money += amt; moneyFx(p.id, amt, reason); }
 
+// Option « Parc gratuit » : tout ce qui est payé à la banque va dans une cagnotte,
+// remportée en entier par le joueur qui s'arrête sur la case Parking gratuit.
+const fpOn = () => !!(S && S.rules && S.rules.freeParking);
+function toBank(pid, amt, reason) {
+  if (amt <= 0) return;
+  if (fpOn()) { S.pot = (S.pot || 0) + amt; fx({ t: 'money', pid, amount: -amt, reason: `${reason ? reason + ' ' : ''}→ Parc gratuit`, pot: amt }); }
+  else moneyFx(pid, -amt, reason);
+}
+
 // Fait payer un joueur (à la banque si toId = -1). L'argent peut devenir négatif :
 // le joueur doit alors vendre / hypothéquer, ou faire faillite.
 function charge(p, amt, toId = -1, reason = '', reasonTo = '') {
   if (amt <= 0) return;
   p.money -= amt;
-  moneyFx(p.id, -amt, reason);
+  if (toId < 0) toBank(p.id, amt, reason);
+  else moneyFx(p.id, -amt, reason);
   if (toId >= 0) { S.players[toId].money += amt; moneyFx(toId, amt, reasonTo || reason, true); } // même instant que le paiement
   if (p.money < 0) {
     p.debtTo = toId;
@@ -222,14 +236,44 @@ function land(p, opts = {}) {
     case 'chance': drawCard('chance', p); return;
     case 'chest': drawCard('chest', p); return;
     case 'gotojail': goJail(p); return;
+    case 'parking':
+      if (fpOn() && S.pot > 0) {
+        const pot = S.pot;
+        S.pot = 0; p.money += pot;
+        fx({ t: 'money', pid: p.id, amount: pot, reason: '🅿️ Cagnotte du Parc gratuit', potTake: true });
+        fx({ t: 'sound', name: 'win' });
+        log(`🅿️ ${p.name} s'arrête au Parc gratuit et remporte la cagnotte : ${fmt(pot)} !`);
+      }
+      return;
     default: return;
   }
 }
 
+// Tempête : tous les bâtiments du joueur sont détruits, sans remboursement
+function storm(p) {
+  let houses = 0, hotels = 0;
+  ownedBy(p.id).forEach(i => {
+    const st = S.props[i];
+    if (st.houses === 5) hotels++; else houses += st.houses;
+    st.houses = 0;
+  });
+  fx({ t: 'storm', pid: p.id });
+  log(houses + hotels
+    ? `🌪️ La tempête détruit ${houses ? `${houses} maison(s)` : ''}${houses && hotels ? ' et ' : ''}${hotels ? `${hotels} hôtel(s)` : ''} de ${p.name} !`
+    : `🌪️ La tempête passe… mais ${p.name} n'avait aucune construction. Ouf !`);
+}
+
 function drawCard(type, p) {
   const deck = S.decks[type];
-  const idx = deck.shift();
-  const card = (type === 'chance' ? CHANCE : CHEST)[idx];
+  const cards = type === 'chance' ? CHANCE : CHEST;
+  // parties sauvegardées avant l'ajout d'une carte : on la glisse dans le paquet
+  cards.forEach((_, i) => {
+    if (!deck.includes(i) && !S.players.some(o => o.jailCards.some(c => c.type === type && c.idx === i))) deck.splice(Math.floor(Math.random() * (deck.length + 1)), 0, i);
+  });
+  let idx = deck.shift();
+  // carte rare : le plus souvent, elle retourne sous le paquet et on pioche la suivante
+  while (cards[idx].rare && Math.random() > cards[idx].rare) { deck.push(idx); idx = deck.shift(); }
+  const card = cards[idx];
   if (card.keep) p.jailCards.push({ type, idx }); else deck.push(idx);
   S.card = { type, text: card.t };
   fx({ t: 'card', type, text: card.t, pid: p.id });
@@ -289,7 +333,7 @@ function buy() {
   const p = cur(), i = p.pos, sp = SPACES[i];
   if (p.money < sp.price) return;
   p.money -= sp.price;
-  moneyFx(p.id, -sp.price, `Achat · ${sp.name}`);
+  toBank(p.id, sp.price, `Achat · ${sp.name}`);
   S.props[i].owner = p.id;
   log(`🏷️ ${p.name} achète ${sp.name} pour ${fmt(sp.price)}.`);
   fx({ t: 'sound', name: 'buy' });
@@ -349,7 +393,7 @@ function endAuction() {
   if (A.leader >= 0) {
     const w = S.players[A.leader];
     w.money -= A.bid;
-    moneyFx(w.id, -A.bid, `Enchère gagnée · ${sp.name}`);
+    toBank(w.id, A.bid, `Enchère gagnée · ${sp.name}`);
     S.props[A.i].owner = w.id;
     log(`🏷️ ${w.name} remporte ${sp.name} aux enchères pour ${fmt(A.bid)} !`);
     fx({ t: 'sound', name: 'buy' });
@@ -377,7 +421,7 @@ function payJail() {
   const p = cur();
   if (S.phase !== 'roll' || !p.inJail || p.money < JAIL_FINE) return;
   p.money -= JAIL_FINE; p.inJail = false; p.jailTurns = 0;
-  moneyFx(p.id, -JAIL_FINE, 'Sortie de prison');
+  toBank(p.id, JAIL_FINE, 'Sortie de prison');
   log(`${p.name} paye ${fmt(JAIL_FINE)} pour sortir de prison.`);
   render();
 }
@@ -420,7 +464,7 @@ function build(pid, i) {
   if (!canBuild(pid, i)) return;
   const p = S.players[pid], st = S.props[i];
   p.money -= houseCost(i); st.houses++;
-  moneyFx(pid, -houseCost(i), `${st.houses === 5 ? 'Hôtel' : 'Maison'} · ${SPACES[i].name}`);
+  toBank(pid, houseCost(i), `${st.houses === 5 ? 'Hôtel' : 'Maison'} · ${SPACES[i].name}`);
   log(`🏠 ${p.name} construit ${st.houses === 5 ? 'un hôtel' : 'une maison'} à ${SPACES[i].name}.`);
 }
 function sellHouse(pid, i) {
@@ -441,7 +485,7 @@ function unmortgage(pid, i) {
   if (!canUnmortgage(pid, i)) return;
   const p = S.players[pid];
   S.props[i].mortgaged = false; p.money -= unmortgageCost(i);
-  moneyFx(pid, -unmortgageCost(i), `Fin d'hypothèque · ${SPACES[i].name}`);
+  toBank(pid, unmortgageCost(i), `Fin d'hypothèque · ${SPACES[i].name}`);
   log(`${p.name} lève l'hypothèque de ${SPACES[i].name} (−${fmt(unmortgageCost(i))}).`);
 }
 
@@ -860,6 +904,8 @@ function turnSounds() {
 
 function fullRender() {
   if (R) R.sync();
+  shownPot = S.pot || 0;
+  if (R && R.setPot) R.setPot(fpOn() ? shownPot : null);
   if (R && R.follow) R.follow(S.phase === 'gameover' ? S.winner : S.turn);
   renderPlayers(); renderControls(); renderLog();
   if (!Net.active || Net.isHost()) save();
@@ -882,7 +928,19 @@ async function playFX() {
         await R.walk(e.pid, e.path, k => (e.money || []).forEach(m => { if (m.step === k) moneyNow(m); }));
       }
       else if (e.t === 'jump') { if (R.follow) R.follow(e.pid); Sound.sfx(e.to === JAIL_POS ? 'jail' : 'card'); await R.jump(e.pid, e.to); }
-      else if (e.t === 'card') await showCard(e.type, e.text, !localHuman(S.players[e.pid]));
+      else if (e.t === 'card') {
+        const shown = showCard(e.type, e.text, !localHuman(S.players[e.pid]));
+        // l'argent gagné ou payé avec la carte s'affiche dès qu'elle est retournée et lisible
+        if (FX[0] && FX[0].t === 'money') {
+          await sleep(1150);
+          while (FX[0] && FX[0].t === 'money') {
+            moneyNow(FX.shift());
+            while (FX[0] && FX[0].t === 'money' && FX[0].same) moneyNow(FX.shift());
+            if (FX[0] && FX[0].t === 'money') await sleep(SET.animSpeed === 'rapide' ? 200 : 350);
+          }
+        }
+        await shown;
+      }
       else if (e.t === 'money') {
         moneyNow(e);
         // l'autre côté d'un même paiement (celui qui reçoit) s'affiche au même instant
@@ -890,10 +948,27 @@ async function playFX() {
         await sleep(SET.animSpeed === 'rapide' ? 220 : 420);
       }
       else if (e.t === 'sound') Sound.sfx(e.name);
+      else if (e.t === 'storm') await playStorm();
     }
   } catch (err) { console.error(err); FX.length = 0; }
   busy = false;
   fullRender();
+}
+
+/* --- Tempête : éclairs, pluie, puis les constructions disparaissent --- */
+async function playStorm() {
+  Sound.sfx('storm');
+  const el = document.createElement('div');
+  el.className = 'storm-fx';
+  el.innerHTML = '<div class="storm-rain"></div><div class="storm-flash"></div><div class="storm-title">🌪️ TEMPÊTE !</div>';
+  document.body.appendChild(el);
+  await sleep(SET.animSpeed === 'rapide' ? 700 : 1300);
+  if (R && R.sync) R.sync(S); // les maisons et hôtels s'effondrent pendant l'orage
+  Sound.sfx('storm');
+  await sleep(SET.animSpeed === 'rapide' ? 600 : 1200);
+  el.classList.add('out');
+  await sleep(400);
+  el.remove();
 }
 
 /* --- Dés en 3D (CSS) --- */
@@ -1005,10 +1080,19 @@ function bumpMoney(pid, amount) {
   renderPlayers(true);
 }
 // Un mouvement d'argent, au moment exact où il se produit : pastille, son et solde
+let shownPot = 0;
 function moneyNow(m) {
   Sound.sfx(m.amount < 0 ? 'pay' : 'cash');
   floatMoney(m.pid, m.amount, m.reason);
   bumpMoney(m.pid, m.amount);
+  if (m.pot) setPotShown(shownPot + m.pot);
+  if (m.potTake) setPotShown(0);
+}
+function setPotShown(v) {
+  shownPot = v;
+  if (R && R.setPot) R.setPot(fpOn() ? v : null);
+  const tag = $('#pot-tag b'); if (tag) tag.textContent = fmt(v);
+  if (tag) { tag.parentNode.classList.remove('bump'); void tag.offsetWidth; tag.parentNode.classList.add('bump'); }
 }
 
 function renderPlayers(live) {
@@ -1115,6 +1199,7 @@ function renderControls() {
   if (S.phase === 'auction') return renderAuction(el);
   let h = `<div class="turn-title" style="--c:${p.color}"><span class="tok">${p.token}</span> Au tour de <b>${esc(p.name)}</b>
     ${S.dice[0] ? `<span class="last-dice">${miniDie(S.dice[0])}${miniDie(S.dice[1])}</span>` : ''}</div>`;
+  if (fpOn()) h += `<div class="pot-tag" id="pot-tag">🅿️ Parc gratuit : <b>${fmt(busy ? shownPot : (S.pot || 0))}</b></div>`;
   if (S.card) h += `<div class="last-card ${S.card.type}">${S.card.type === 'chance' ? '🍀' : '📦'} ${esc(S.card.text)}</div>`;
   if (!localHuman(p)) { el.innerHTML = h + `<p class="muted">${p.bot ? 'L\'ordinateur joue…' : `En attente de ${p.token} ${esc(p.name)}…`}</p>`; return; }
   const B = [];
@@ -1235,7 +1320,7 @@ function showRules() {
       <li>Un double = vous rejouez. Trois doubles d'affilée = prison.</li>
       <li>Passer par Départ rapporte ${fmt(GO_SALARY)}.</li>
       <li>Si vous ne pouvez pas payer : vendez des bâtiments (moitié prix) ou hypothéquez. Sinon c'est la faillite.</li>
-      <li>Le dernier joueur encore en jeu gagne. Les propriétés les plus chères : <b>La Collégiale</b> et <b>Poinca</b> !</li>
+      <li>${S && fpOn() ? '<b>Parc gratuit (activé)</b> : tout ce qui est payé à la banque (taxes, amendes, achats, maisons…) va dans une cagnotte ; le joueur qui s\'arrête sur Parking gratuit la remporte en entier.</li><li>' : ''}Le dernier joueur encore en jeu gagne. Les propriétés les plus chères : <b>La Collégiale</b> et <b>Poinca</b> !</li>
     </ul>
     <p class="muted small">En 3D : faites glisser pour tourner autour du plateau, molette ou pincement pour zoomer, survolez une case pour voir son monument. La partie est sauvegardée automatiquement.</p>
     <div class="row end"><button class="btn" data-act="close">Compris</button></div>`);
@@ -1273,6 +1358,7 @@ document.addEventListener('input', e => {
   if (id === 'set-sfx') Sound.sfx('coin');
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'opt-fp') { SET.freeParking = e.target.checked; saveSettings(); return; }
   if (e.target.id !== 'set-muted') return;
   SET.muted = e.target.checked; saveSettings(); Sound.refresh(); updateSoundBtn();
 });

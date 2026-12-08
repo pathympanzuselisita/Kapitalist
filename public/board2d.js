@@ -20,7 +20,7 @@ const Board2D = (() => {
       case 'tax': return `${name}<div class="t-icon">💸</div><div class="t-price">Payez ${fmt(sp.amount)}</div>`;
       case 'go': return `<div class="t-sub">Recevez ${fmt(GO_SALARY)} en passant</div><div class="t-big">DÉPART</div><div class="t-icon">⬅️</div>`;
       case 'jail': return `<div class="t-icon">🔒</div><div class="t-big">PRISON</div><div class="t-sub">Simple visite</div>`;
-      case 'parking': return `<div class="t-icon">🅿️</div><div class="t-big">PARKING</div><div class="t-sub">gratuit</div>`;
+      case 'parking': return `<div class="t-icon">🅿️</div><div class="t-big">PARKING</div><div class="t-sub">${S && S.rules && S.rules.freeParking ? `💰 ${fmt(S.pot || 0)}` : 'gratuit'}</div>`;
       case 'gotojail': return `<div class="t-icon">👮</div><div class="t-big">ALLEZ EN PRISON</div>`;
     }
     return name;

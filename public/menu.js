@@ -230,6 +230,8 @@ const Menu = (() => {
           : `<button class="btn alt sm" data-act="m-go" data-arg="friends">👥 Ajouter des amis</button>`}
           <button class="btn alt sm" data-act="m-ngbot" ${full ? 'disabled' : ''}>+ Ordinateur</button>
         </div>
+        <h3>Règles</h3>
+        <label class="opt fp-opt"><input type="checkbox" id="opt-fp" ${SET.freeParking !== false ? 'checked' : ''}><span><b>🅿️ Parc gratuit</b><small>Tout ce qui est payé à la banque va dans une cagnotte ; le joueur qui s'arrête sur Parking gratuit remporte tout.</small></span></label>
         <button class="mbtn primary" data-act="m-start" ${ngRows.length < 2 ? 'disabled' : ''}>🎲 Lancer la partie</button>`;
     },
   };
@@ -276,6 +278,7 @@ const Menu = (() => {
             <div><b>${esc(f.pseudo)} ${f.online ? '<span class="m-online-dot"></span>' : ''}</b><small>${f.online ? 'En ligne' : 'Hors ligne : envoyez-lui le code'}</small></div>
             <span class="m-actions"><button class="btn ok sm" data-act="net-invite" data-arg="${f.id}" ${f.online ? '' : 'disabled'}>Inviter</button></span></li>`).join('')}</ul>`
           : `<p class="m-empty">Ajoutez des amis pour les inviter, ou partagez le code du salon.</p>`}` : ''}
+      ${host ? `<h3>Règles</h3><label class="opt fp-opt"><input type="checkbox" id="opt-fp" ${SET.freeParking !== false ? 'checked' : ''}><span><b>🅿️ Parc gratuit</b><small>Tout ce qui est payé à la banque va dans une cagnotte ; le joueur qui s'arrête sur Parking gratuit remporte tout.</small></span></label>` : ''}
       ${host ? `<button class="mbtn primary" data-act="net-start" ${total < 2 ? 'disabled' : ''}>🎲 Lancer la partie</button>`
         : '<p class="m-wait">⏳ En attente du lancement par l\'hôte…</p>'}
       <div class="m-row"><button class="mbtn" data-act="net-leave">🚪 Quitter le salon</button></div>`;
@@ -350,7 +353,7 @@ const Menu = (() => {
       if (S && S.phase !== 'gameover' && !confirm('Abandonner la partie en cours ?')) return;
       Net.leaveQuiet();
       hide();
-      newGame(ngRows.map(r => ({ name: r.name, token: r.token, bot: r.kind === 'bot', accountId: r.accountId || null, photo: r.photo || null })));
+      newGame(ngRows.map(r => ({ name: r.name, token: r.token, bot: r.kind === 'bot', accountId: r.accountId || null, photo: r.photo || null })), { freeParking: SET.freeParking !== false });
     },
   };
 

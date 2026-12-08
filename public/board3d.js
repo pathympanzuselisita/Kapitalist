@@ -741,8 +741,11 @@ const Board3D = (() => {
     if (!SET.camFollow || followPid < 0 || !tokens[followPid] || !tokens[followPid].obj.visible) return false;
     const p = tokens[followPid].obj.position;
     if (!followWant.v) followWant.v = new T.Vector3();
-    const bias = freeWidthRatio() < 0.6 ? 0.88 : 0.62; // écran étroit : on reste bien centré sur le pion
-    followWant.v.set(p.x * bias, 0, p.z * bias + 0.3); // le pion, légèrement ramené vers le centre du plateau
+    const narrow = freeWidthRatio() < 0.6;
+    // écran étroit (téléphone en portrait) : centré sur le pion en largeur ; en profondeur, la cible est
+    // ramenée vers le centre pour que le plateau remplisse le haut ET le bas de l'écran (pas de bande vide)
+    const bx = narrow ? 0.88 : 0.62, bz = narrow ? 0.45 : 0.62;
+    followWant.v.set(p.x * bx, 0, p.z * bz + (narrow ? 0 : 0.3));
     const k = SET.anim ? 1 - Math.exp(-dt * 4) : 1;
     const delta = followWant.v.sub(controls.target).multiplyScalar(k);
     if (delta.lengthSq() < 1e-7 && !zoomOnFollow) return false;

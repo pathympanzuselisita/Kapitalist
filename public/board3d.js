@@ -890,14 +890,16 @@ const Board3D = (() => {
       prev = JSON.parse(JSON.stringify(S.props));
       dirty = true;
     },
-    async walk(pid, path) {
+    async walk(pid, path, onStep) {
       const t = tokens[pid]; if (!t) return;
       const ms = stepMs(path.length);
-      for (const pos of path) {
+      for (let k = 0; k < path.length; k++) {
+        const pos = path[k];
         const from = t.obj.position.clone();
         const to = tokenSpot(pid, pos, false);
         await hop(t.obj, from, to, ms, 0.35, t.body);
         shown[pid] = pos;
+        if (onStep) onStep(k, pos); // le pion vient de poser le pied sur la case
       }
     },
     async jump(pid, to) {

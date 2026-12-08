@@ -59,9 +59,9 @@ const Board2D = (() => {
     is3D: false,
     async init(container) { el = container; el.classList.add('board2d'); draw(); },
     sync() { if (S) S.players.forEach(p => { shown[p.id] = p.pos; }); draw(); },
-    async walk(pid, path) {
+    async walk(pid, path, onStep) {
       const ms = stepMs(path.length);
-      for (const pos of path) { shown[pid] = pos; draw(); await sleep(ms); }
+      for (let k = 0; k < path.length; k++) { shown[pid] = path[k]; draw(); if (onStep) onStep(k, path[k]); await sleep(ms); }
     },
     async jump(pid, to) { shown[pid] = to; draw(); await sleep(stepMs(1) * 2); },
     dispose() { if (el) { el.innerHTML = ''; el.classList.remove('board2d'); } el = null; },

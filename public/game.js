@@ -130,7 +130,7 @@ function rentFor(i, opts = {}) {
 
 let moneyReason = '';
 // Mouvement d'argent visible : animation « +200 € » avec la raison
-function moneyFx(pid, amount, reason) { if (amount) fx({ t: 'money', pid, amount, reason: reason || moneyReason || '' }); }
+function moneyFx(pid, amount, reason, same) { if (amount) fx({ t: 'money', pid, amount, reason: reason || moneyReason || '', same: !!same }); }
 function gain(p, amt, reason) { p.money += amt; moneyFx(p.id, amt, reason); }
 
 // Fait payer un joueur (à la banque si toId = -1). L'argent peut devenir négatif :
@@ -139,7 +139,7 @@ function charge(p, amt, toId = -1, reason = '', reasonTo = '') {
   if (amt <= 0) return;
   p.money -= amt;
   moneyFx(p.id, -amt, reason);
-  if (toId >= 0) { S.players[toId].money += amt; moneyFx(toId, amt, reasonTo || reason); }
+  if (toId >= 0) { S.players[toId].money += amt; moneyFx(toId, amt, reasonTo || reason, true); } // même instant que le paiement
   if (p.money < 0) {
     p.debtTo = toId;
     if (p !== cur()) { // un joueur qui paye hors de son tour règle sa dette tout de suite
@@ -162,7 +162,14 @@ function goJail(p) {
   log(`🚔 ${p.name} va en prison !`);
 }
 
-function passGo(p) { p.money += GO_SALARY; moneyFx(p.id, GO_SALARY, 'Passage par Départ'); log(`${p.name} passe par Départ et reçoit ${fmt(GO_SALARY)}.`); }
+function passGo(p, walk) {
+  p.money += GO_SALARY;
+  // affiché pile quand le pion arrive sur la case Départ pendant son déplacement
+  const step = walk ? walk.path.indexOf(0) : -1;
+  if (step >= 0) walk.money.push({ step, pid: p.id, amount: GO_SALARY, reason: 'Passage par Départ' });
+  else moneyFx(p.id, GO_SALARY, 'Passage par Départ');
+  log(`${p.name} passe par Départ et reçoit ${fmt(GO_SALARY)}.`);
+}
 
 function walkPath(from, steps, dir = 1) {
   const path = [];
@@ -172,16 +179,18 @@ function walkPath(from, steps, dir = 1) {
 
 function moveBy(p, n) {
   const np = (p.pos + n) % N_SPACES;
-  fx({ t: 'walk', pid: p.id, path: walkPath(p.pos, n) });
-  if (np < p.pos) passGo(p);
+  const walk = { t: 'walk', pid: p.id, path: walkPath(p.pos, n), money: [] };
+  fx(walk);
+  if (np < p.pos) passGo(p, walk);
   p.pos = np;
   land(p);
 }
 
 function moveTo(p, target, opts = {}) {
   const steps = (target - p.pos + N_SPACES) % N_SPACES || N_SPACES;
-  fx({ t: 'walk', pid: p.id, path: walkPath(p.pos, steps) });
-  if (target < p.pos || target === 0) passGo(p);
+  const walk = { t: 'walk', pid: p.id, path: walkPath(p.pos, steps), money: [] };
+  fx(walk);
+  if (target < p.pos || target === 0) passGo(p, walk);
   p.pos = target;
   land(p, opts);
 }
@@ -645,7 +654,7 @@ function execTrade() {
   o.giveA.forEach(i => { S.props[i].owner = b; });
   o.giveB.forEach(i => { S.props[i].owner = a; });
   A.money += o.mb - o.ma; B.money += o.ma - o.mb;
-  moneyFx(a, o.mb - o.ma, `Échange avec ${B.name}`); moneyFx(b, o.ma - o.mb, `Échange avec ${A.name}`);
+  moneyFx(a, o.mb - o.ma, `Échange avec ${B.name}`); moneyFx(b, o.ma - o.mb, `Échange avec ${A.name}`, true);
   const items = (props, m) => [...props.map(i => SPACES[i].name), m ? fmt(m) : ''].filter(Boolean).join(', ') || 'rien';
   log(`🤝 Échange entre ${A.name} et ${B.name} : ${A.name} donne ${items(o.giveA, o.ma)} ; ${B.name} donne ${items(o.giveB, o.mb)}.`);
 }
@@ -835,7 +844,7 @@ function render() {
   if (busy) return;
   if (Net.active && Net.isHost()) Net.pushState(FX.slice());
   if (FX.length && SET.anim && R) { playFX(); return; }
-  FX.forEach(e => { if (e.t === 'sound') Sound.sfx(e.name); else if (e.t === 'dice') Sound.sfx('dice'); else if (e.t === 'money') floatMoney(e.pid, e.amount, e.reason); });
+  FX.forEach(e => { if (e.t === 'sound') Sound.sfx(e.name); else if (e.t === 'dice') Sound.sfx('dice'); else if (e.t === 'money') floatMoney(e.pid, e.amount, e.reason); else if (e.t === 'walk') (e.money || []).forEach(m => floatMoney(m.pid, m.amount, m.reason)); });
   FX.length = 0;
   fullRender();
 }
@@ -867,10 +876,19 @@ async function playFX() {
     while (FX.length) {
       const e = FX.shift();
       if (e.t === 'dice') await showDice(e.d);
-      else if (e.t === 'walk') { if (R.follow) R.follow(e.pid); await R.walk(e.pid, e.path); }
+      else if (e.t === 'walk') {
+        if (R.follow) R.follow(e.pid);
+        // à chaque case atteinte : on montre l'argent gagné à cet endroit précis
+        await R.walk(e.pid, e.path, k => (e.money || []).forEach(m => { if (m.step === k) moneyNow(m); }));
+      }
       else if (e.t === 'jump') { if (R.follow) R.follow(e.pid); Sound.sfx(e.to === JAIL_POS ? 'jail' : 'card'); await R.jump(e.pid, e.to); }
       else if (e.t === 'card') await showCard(e.type, e.text, !localHuman(S.players[e.pid]));
-      else if (e.t === 'money') { Sound.sfx(e.amount < 0 ? 'pay' : 'cash'); floatMoney(e.pid, e.amount, e.reason); bumpMoney(e.pid, e.amount); await sleep(SET.animSpeed === 'rapide' ? 220 : 420); }
+      else if (e.t === 'money') {
+        moneyNow(e);
+        // l'autre côté d'un même paiement (celui qui reçoit) s'affiche au même instant
+        while (FX[0] && FX[0].t === 'money' && FX[0].same) moneyNow(FX.shift());
+        await sleep(SET.animSpeed === 'rapide' ? 220 : 420);
+      }
       else if (e.t === 'sound') Sound.sfx(e.name);
     }
   } catch (err) { console.error(err); FX.length = 0; }
@@ -986,7 +1004,15 @@ function bumpMoney(pid, amount) {
   moneyDelta[pid] = { d: amount + (md && md.until > now ? md.d : 0), until: now + 2600 };
   renderPlayers(true);
 }
+// Un mouvement d'argent, au moment exact où il se produit : pastille, son et solde
+function moneyNow(m) {
+  Sound.sfx(m.amount < 0 ? 'pay' : 'cash');
+  floatMoney(m.pid, m.amount, m.reason);
+  bumpMoney(m.pid, m.amount);
+}
+
 function renderPlayers(live) {
+  if (busy && !live && S.players.every(p => lastMoney[p.id] !== undefined)) live = true; // pas d'avance pendant les animations
   const now = Date.now();
   if (!live) S.players.forEach(p => {
     const before = lastMoney[p.id];

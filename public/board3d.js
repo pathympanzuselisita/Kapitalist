@@ -30,6 +30,17 @@ const Board3D = (() => {
   const disposables = [];
 
   const TOP = 0.15; // hauteur du dessus du plateau
+  // rivières (courbes de Bézier, coordonnées monde x/z) et autoroute du décor
+  const RIVER_PTS = [
+    [[-3.6, -1.2], [-2, -2.8], [0.5, -0.6], [3.6, -3.0]],
+    [[-3.6, 2.6], [-1.5, 3.6], [-0.5, 1.6], [1.4, 3.6]],
+  ];
+  const ROAD = { x: 3.62, w: 0.3, z0: -3.95, z1: 3.95 };
+  function bez(P, t) {
+    const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+    return [a * P[0][0] + b * P[1][0] + c * P[2][0] + d * P[3][0], a * P[0][1] + b * P[1][1] + c * P[2][1] + d * P[3][1]];
+  }
+  function bezDir(P, t) { const a = bez(P, Math.max(0, t - 0.01)), b = bez(P, Math.min(1, t + 0.01)); return Math.atan2(b[0] - a[0], b[1] - a[1]); }
   const ROT = [0, -Math.PI / 2, Math.PI, Math.PI / 2];        // orientation des cases par côté
   const INWARD = [[0, -1], [1, 0], [0, 1], [-1, 0]];          // vers le centre du plateau
   const DIR = [[-1, 0], [0, -1], [1, 0], [0, 1]];             // sens de la marche
@@ -384,10 +395,37 @@ const Board3D = (() => {
     // l'Oise et la Seine en vert doux
     ctx.strokeStyle = '#53a56c'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.55;
     ctx.lineWidth = 0.3 * px;
-    ctx.beginPath(); ctx.moveTo(-3.6 * px, -1.2 * px); ctx.bezierCurveTo(-2 * px, -2.8 * px, 0.5 * px, -0.6 * px, 3.6 * px, -3.0 * px); ctx.stroke();
-    ctx.lineWidth = 0.24 * px;
-    ctx.beginPath(); ctx.moveTo(-3.6 * px, 2.6 * px); ctx.bezierCurveTo(-1.5 * px, 3.6 * px, -0.5 * px, 1.6 * px, 1.4 * px, 3.6 * px); ctx.stroke();
+    RIVER_PTS.forEach((P, k) => {
+      ctx.lineWidth = (k ? 0.24 : 0.3) * px;
+      ctx.beginPath(); ctx.moveTo(P[0][0] * px, P[0][1] * px); ctx.bezierCurveTo(P[1][0] * px, P[1][1] * px, P[2][0] * px, P[2][1] * px, P[3][0] * px, P[3][1] * px); ctx.stroke();
+    });
     ctx.globalAlpha = 1;
+    // autoroute (côté droit) : chaussée, bandes, panneau
+    const RD = ROAD;
+    ctx.fillStyle = '#16231d'; ctx.fillRect((RD.x - RD.w / 2) * px, RD.z0 * px, RD.w * px, (RD.z1 - RD.z0) * px);
+    ctx.strokeStyle = '#3d5a49'; ctx.lineWidth = 0.012 * px;
+    for (const e of [-1, 1]) { ctx.beginPath(); ctx.moveTo((RD.x + e * RD.w * 0.45) * px, RD.z0 * px); ctx.lineTo((RD.x + e * RD.w * 0.45) * px, RD.z1 * px); ctx.stroke(); }
+    ctx.strokeStyle = '#c9b98a'; ctx.setLineDash([0.08 * px, 0.08 * px]);
+    ctx.beginPath(); ctx.moveTo(RD.x * px, RD.z0 * px); ctx.lineTo(RD.x * px, RD.z1 * px); ctx.stroke(); ctx.setLineDash([]);
+    const roadName = (BOARDS[BOARD_ID] || BOARDS['95']).road || 'A15';
+    ctx.save(); ctx.translate((RD.x - 0.36) * px, 0.9 * px);
+    ctx.fillStyle = '#c0392b'; roundRect(ctx, -0.2 * px, -0.12 * px, 0.4 * px, 0.24 * px, 0.04 * px); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `900 ${0.15 * px}px "Saira", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(roadName, 0, 0.01 * px); ctx.restore();
+    // rose des vents
+    ctx.save(); ctx.translate(-3.2 * px, 0.6 * px);
+    ctx.strokeStyle = '#2f7a4c'; ctx.lineWidth = 0.015 * px;
+    ctx.beginPath(); ctx.arc(0, 0, 0.3 * px, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 0.22 * px, 0, Math.PI * 2); ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      const L = k % 2 ? 0.2 : 0.36, a0 = k * Math.PI / 4;
+      ctx.fillStyle = k === 0 ? '#00f177' : (k % 2 ? '#1f5a3a' : '#53a56c');
+      ctx.beginPath(); ctx.moveTo(Math.sin(a0) * L * px, -Math.cos(a0) * L * px);
+      ctx.lineTo(Math.sin(a0 + Math.PI / 2) * 0.05 * px, -Math.cos(a0 + Math.PI / 2) * 0.05 * px);
+      ctx.lineTo(Math.sin(a0 - Math.PI / 2) * 0.05 * px, -Math.cos(a0 - Math.PI / 2) * 0.05 * px); ctx.fill();
+    }
+    ctx.fillStyle = '#00f177'; ctx.font = `italic 900 ${0.13 * px}px "Saira", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('N', 0, -0.46 * px); ctx.restore();
     ctx.fillStyle = '#53a56c'; ctx.font = `italic 700 ${0.24 * px}px "Saira", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = 'center';
     const RV = (BOARDS[BOARD_ID] || BOARDS['95']).rivers;
     ctx.fillText(RV[0], 2.4 * px, -2.15 * px); ctx.fillText(RV[1], -2.1 * px, 3.45 * px);
@@ -817,6 +855,110 @@ const Board3D = (() => {
   }
 
   /* ---------------------------- construction ---------------------------- */
+  /* ---------- décor vivant : bateaux, ponts, voitures, avion, montgolfière ---------- */
+  function boat(kind) {
+    if (kind === 'mouche') { // bateau-mouche : coque blanche, toit vitré
+      const g = grp(box(0.13, 0.035, 0.46, COL.white), box(0.11, 0.05, 0.34, COL.glass, 0, 0.035, -0.02, { roughness: 0.1, metalness: 0.3 }),
+        box(0.115, 0.008, 0.35, '#e8eef2', 0, 0.085, -0.02), box(0.06, 0.03, 0.06, '#1d3f94', 0, 0.035, 0.18));
+      return g;
+    }
+    // péniche : coque sombre, cales, cabine à l'arrière
+    const hull = ['#2b3a4a', '#5a2d2d', '#24463a'][Math.floor(Math.random() * 3)];
+    return grp(box(0.12, 0.04, 0.5, hull), box(0.1, 0.012, 0.3, '#8a5a33', 0, 0.04, 0.06), box(0.08, 0.025, 0.12, '#c9a66b', 0, 0.05, 0.08),
+      box(0.1, 0.06, 0.1, COL.white, 0, 0.04, -0.18), box(0.105, 0.01, 0.105, '#c0392b', 0, 0.1, -0.18));
+  }
+  function bridge(len, wid, stone) {
+    const c = stone ? '#d8cdb2' : '#8d9399';
+    const g = grp(box(wid, 0.025, len, c, 0, 0.11, 0));
+    for (const s of [-1, 1]) {
+      g.add(box(wid + 0.02, 0.13, 0.06, c, 0, 0, s * (len / 2 - 0.03)));          // culées sur les berges
+      g.add(box(0.012, 0.04, len, stone ? '#bfb397' : '#5b6672', s * (wid / 2 - 0.006), 0.135, 0)); // parapets
+    }
+    if (q.standard) {
+      const arch = mesh(new T.TorusGeometry(len * 0.32, 0.018, 6, 14, Math.PI), c);
+      arch.rotation.y = Math.PI / 2; arch.position.y = 0.0; arch.scale.set(1, 0.32, 1);
+      for (const s of [-1, 1]) { const a2 = arch.clone(); a2.position.x = s * wid / 2; g.add(a2); }
+    }
+    return g;
+  }
+  function car(color) {
+    const g = grp(box(0.06, 0.028, 0.12, color, 0, 0.006, 0), box(0.05, 0.026, 0.06, '#1b2630', 0, 0.034, -0.006, { roughness: 0.2 }));
+    g.children.forEach(m => m.scale.multiplyScalar(1.35)); g.children[1].position.y *= 1.35; g.children[0].position.y *= 1.35;
+    return g;
+  }
+  function addAmbient() {
+    const amb = grp(); amb.position.y = TOP; scene.add(amb);
+    const anims = [];
+    const deco = BOARDS[BOARD_ID] || BOARDS['95'];
+    // ponts : un pont de pierre sur chaque rivière, un pont routier pour l'autoroute
+    [[0, 0.42, true], [1, 0.55, true], [0, 0.22, false]].forEach(([r, t, stone]) => {
+      const [x, z] = bez(RIVER_PTS[r], t), b = bridge(0.62, 0.16, stone);
+      b.position.set(x, 0, z); b.rotation.y = bezDir(RIVER_PTS[r], t) + Math.PI / 2; amb.add(b);
+    });
+    { // pont de l'autoroute là où elle croise la rivière du haut
+      let best = 0, bd = 9;
+      for (let t = 0.8; t <= 1; t += 0.005) { const d = Math.abs(bez(RIVER_PTS[0], t)[0] - ROAD.x); if (d < bd) { bd = d; best = t; } }
+      if (bd < 0.1) {
+        const z = bez(RIVER_PTS[0], best)[1];
+        amb.add(grp(box(0.012, 0.035, 0.5, '#8d9399', ROAD.x - ROAD.w / 2, 0, z), box(0.012, 0.035, 0.5, '#8d9399', ROAD.x + ROAD.w / 2, 0, z)));
+      }
+    }
+    // bateaux qui descendent les rivières (bateau-mouche sur la Seine d'Île-de-France)
+    [[0, 'peniche', 0, 46000], [0, 'peniche', 0.5, 46000], [1, deco.boat || 'peniche', 0.2, 38000]].forEach(([r, kind, ph, per]) => {
+      const b = boat(kind); amb.add(b);
+      anims.push(t => {
+        const k = ((t / per + ph) % 1), u = 0.12 + k * 0.76, [x, z] = bez(RIVER_PTS[r], u);
+        b.position.set(x, 0.002, z); b.rotation.y = bezDir(RIVER_PTS[r], u);
+        const s = Math.min(1, k * 14, (1 - k) * 14); b.scale.setScalar(Math.max(0.001, s));
+      });
+    });
+    // voitures sur l'autoroute, dans les deux sens
+    const carCols = ['#d23b2f', '#f3f1ea', '#2b5fd9', '#f2c14e', '#2f3a34', '#00c46a'];
+    for (let k = 0; k < 7; k++) {
+      const dirn = k % 2 ? 1 : -1, c = car(carCols[k % carCols.length]); amb.add(c);
+      const lane = ROAD.x + dirn * ROAD.w * 0.22, ph = k / 7 + Math.random() * 0.05, per = 13000 + (k % 3) * 2500;
+      anims.push(t => {
+        const f = ((t / per + ph) % 1), L = ROAD.z1 - ROAD.z0;
+        const z = dirn > 0 ? ROAD.z0 + f * L : ROAD.z1 - f * L;
+        c.position.set(lane, 0, z); c.rotation.y = dirn > 0 ? 0 : Math.PI;
+        const s = Math.min(1, f * 25, (1 - f) * 25); c.scale.setScalar(Math.max(0.001, s));
+      });
+    }
+    // avion qui tourne au-dessus du plateau (Roissy n'est pas loin)
+    const plane = grp(
+      cyl(0.03, 0.022, 0.5, COL.white, 0, -0.25, 0, 10),
+      box(0.62, 0.012, 0.11, COL.white, 0, -0.006, 0.02),
+      box(0.2, 0.01, 0.06, COL.white, 0, -0.005, 0.22),
+      box(0.012, 0.09, 0.08, '#00c46a', 0, 0, 0.22),
+      cyl(0.022, 0.022, 0.08, '#8d9399', -0.15, -0.04, -0.02, 8), cyl(0.022, 0.022, 0.08, '#8d9399', 0.15, -0.04, -0.02, 8));
+    plane.children[0].rotation.x = Math.PI / 2; plane.children[0].position.set(0, 0, 0);
+    plane.children[4].rotation.x = plane.children[5].rotation.x = Math.PI / 2;
+    plane.children[4].position.y = plane.children[5].position.y = -0.03;
+    const planeG = grp(plane); amb.add(planeG);
+    anims.push(t => {
+      const a = t / 9000;
+      planeG.position.set(Math.cos(a) * 5.4, 2.7 + Math.sin(a * 2) * 0.15, Math.sin(a) * 5.4);
+      planeG.rotation.set(0, -a, 0); plane.rotation.z = -0.28;
+    });
+    // montgolfière qui dérive doucement
+    const balloon = grp();
+    const env = sphere(0.24, deco.balloon || '#e8452c', 0, 0.42, 0); env.scale.set(1, 1.18, 1); balloon.add(env);
+    for (let k = 0; k < 3; k++) { const band = mesh(new T.TorusGeometry(0.242 - k * 0.0, 0.012, 6, 24), ['#fcf2da', '#00c46a', '#fcf2da'][k], 0, 0.3 + k * 0.12, 0); band.rotation.x = Math.PI / 2; band.scale.set(1 - Math.abs(k - 1) * 0.12, 1 - Math.abs(k - 1) * 0.12, 1); balloon.add(band); }
+    balloon.add(cone(0.12, 0.12, deco.balloon || '#e8452c', 0, 0.1, 0, 12)); balloon.children[balloon.children.length - 1].rotation.x = Math.PI;
+    balloon.add(box(0.07, 0.05, 0.07, '#8a5a33', 0, 0, 0));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) balloon.add(cyl(0.003, 0.003, 0.1, '#333', sx * 0.03, 0.04, sz * 0.03, 3));
+    amb.add(balloon);
+    anims.push(t => {
+      const a = t / 26000;
+      balloon.position.set(-2.9 + Math.sin(a) * 0.9, 1.5 + Math.sin(t / 2300) * 0.08, -0.4 + Math.cos(a * 0.7) * 1.4);
+      balloon.rotation.y = t / 9000;
+    });
+    shadowify(amb);
+    [balloon, planeG].forEach(o => o.traverse(m => { m.castShadow = false; }));
+    const now = performance.now();
+    anims.forEach(f => { f(now); animators.add(f); });
+  }
+
   function buildScene() {
     scene = new T.Scene();
     scene.background = new T.Color('#01090b');
@@ -877,6 +1019,8 @@ const Board3D = (() => {
       shadowify(obj);
       scene.add(obj);
     }
+
+    if (q.deco) addAmbient();
 
     ray.caster = new T.Raycaster();
     ray.plane = new T.Plane(new T.Vector3(0, 1, 0), -TOP);
@@ -1024,6 +1168,7 @@ const Board3D = (() => {
       SET.camFollow = !!on;
       if (on) { zoomOnFollow = true; dirty = true; } else moveCamera(false);
     },
+    lookAt(p, t) { SET.camFollow = false; camera.position.set(...p); controls.target.set(...t); controls.update(); dirty = true; },
     resetView: () => { SET.camFollow = false; saveSettings(); updateFollowBtn(); return moveCamera(false); },
     topView: () => { SET.camFollow = false; saveSettings(); updateFollowBtn(); return moveCamera(true); },
     dispose() {

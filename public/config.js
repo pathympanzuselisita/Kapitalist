@@ -164,7 +164,7 @@ const LANDMARKS_IDF = {
 /* =========================== CHOIX DU PLATEAU =========================== */
 const BOARDS = {
   '95': { name: "Val-d'Oise", emoji: '🌳', desc: 'Sarcelles, Cergy, Enghien… jusqu\'à Poinca !', spaces: SPACES_95, landmarks: LANDMARKS_95, rivers: ["l'Oise", 'la Seine'] },
-  idf: { name: 'Île-de-France', emoji: '🗼', desc: 'Saint-Denis, Versailles, Fontainebleau… jusqu\'à Paris !', spaces: SPACES_IDF, landmarks: LANDMARKS_IDF, rivers: ['la Marne', 'la Seine'] },
+  idf: { name: 'Île-de-France', emoji: '🗼', desc: 'Saint-Denis, Versailles, Fontainebleau… jusqu\'à Paris !', spaces: SPACES_IDF, landmarks: LANDMARKS_IDF, rivers: ['la Marne', 'la Seine'], road: 'A86', boat: 'mouche', balloon: '#2b5fd9' },
 };
 let BOARD_ID = '95';
 const SPACES = SPACES_95.slice();

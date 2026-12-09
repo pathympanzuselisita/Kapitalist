@@ -1243,8 +1243,8 @@ function renderPlayers(live) {
         ${inventoryHtml(p.id)}
         ${p.inJail ? '<span class="tag">🔒 en prison</span>' : ''}
         ${p.jailCards.length ? `<span class="tag">🎫 libéré ×${p.jailCards.length}</span>` : ''}
-        ${!p.bankrupt ? `<button class="link inv-open" data-act="inventory" data-arg="${p.id}">Inventaire</button>` : ''}
-        ${localHuman(p) && S.phase !== 'gameover' ? `<button class="link quit-link" data-act="quit" data-arg="${p.id}" title="Déclarer faillite">🏳️ Faillite</button>` : ''}
+        ${!p.bankrupt ? `<button class="link inv-open" data-act="inventory" data-arg="${p.id}" title="Inventaire"><span class="lk-i">🎒 </span><span class="lk-t">Inventaire</span></button>` : ''}
+        ${localHuman(p) && S.phase !== 'gameover' ? `<button class="link quit-link" data-act="quit" data-arg="${p.id}" title="Déclarer faillite">🏳️<span class="lk-t"> Faillite</span></button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -1323,7 +1323,7 @@ function renderControls() {
   if (S.phase === 'auction') return renderAuction(el);
   let h = `<div class="turn-title" style="--c:${p.color}"><span class="tok">${p.token}</span> Au tour de <b>${esc(p.name)}</b>
     ${S.dice[0] ? `<span class="last-dice">${miniDie(S.dice[0])}${miniDie(S.dice[1])}</span>` : ''}</div>`;
-  if (fpOn()) h += `<div class="pot-tag" id="pot-tag">🅿️ Parc gratuit : <b>${fmt(busy ? shownPot : (S.pot || 0))}</b></div>`;
+  if (fpOn()) h += `<div class="pot-tag" id="pot-tag" title="Parc gratuit">🅿️ <span class="pt-l">Parc gratuit : </span><b>${fmt(busy ? shownPot : (S.pot || 0))}</b></div>`;
   if (S.card) h += `<div class="last-card ${S.card.type}">${S.card.type === 'chance' ? '🍀' : '📦'} ${esc(S.card.text)}</div>`;
   if (!localHuman(p)) { el.innerHTML = h + `<p class="muted">${p.bot ? 'L\'ordinateur joue…' : `En attente de ${p.token} ${esc(p.name)}…`}</p>`; return; }
   const B = [];

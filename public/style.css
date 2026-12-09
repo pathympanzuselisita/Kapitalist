@@ -889,6 +889,7 @@ body.in-menu { overflow: hidden; }
 .grp-ico { font-size: 11px; padding: 0 2px; }
 .chip.ghost { background: transparent; border: 1px dashed #ffffff40; cursor: default; }
 .inv-open { margin-left: auto; font-size: 12px; }
+.inv-open .lk-i { display: none; }
 .inv-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .inv-head h2 { margin: 0; }
 .inv-head small { color: var(--muted); }
@@ -1113,4 +1114,52 @@ body { overflow: hidden; }
 @supports (-webkit-touch-callout: none) {
   .modal-box { clip-path: none; border-radius: 14px; }
   .live-trade { -webkit-transform: translateX(-50%); }
+}
+
+/* ---------- Téléphone en paysage : colonne de droite compacte ---------- */
+@media (orientation: landscape) and (max-height: 540px) {
+  #side { gap: 4px; width: min(300px, 40vw); }
+  #side .panel { padding: 6px 8px; border-radius: 10px; }
+  #side .panel h2 { font-size: 10px; margin-bottom: 3px; letter-spacing: 1px; }
+  #side .turn-title { font-size: 13px; gap: 6px; margin-bottom: 2px; }
+  #side .turn-title .tok, #side .pl .tok { width: 22px; height: 22px; font-size: 12px; border-width: 1.5px; }
+  #side .last-dice .mini-die, #side .last-dice > * { transform: scale(.8); }
+  #side .pot-tag { margin: 3px 0; padding: 3px 8px; font-size: 11px; border-radius: 8px; }
+  #side .pot-tag b { font-size: 12px; }
+  #side .last-card { font-size: 11px; padding: 4px 7px; margin: 3px 0; }
+  #side #controls p { margin: 2px 0; font-size: 12px; line-height: 1.3; }
+  #side .btn { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+  #side .btn.big { padding: 7px 10px; font-size: 14px; width: 100%; }
+  #side .row { margin-top: 4px; gap: 4px; }
+  #side .row.sub { margin-top: 4px; padding-top: 4px; }
+  #side .pl { padding: 3px 6px; margin-bottom: 3px; border-width: 1.5px; }
+  #side .pl-head { gap: 5px; font-size: 12px; }
+  #side .m-avatar.pl-photo { width: 20px; height: 20px; font-size: 10px; border-width: 1.5px; }
+  #side .pl-name { font-size: 12.5px; }
+  #side .money { font-size: 13px; }
+  #side .tag { font-size: 9.5px; padding: 1px 5px; }
+  #side .pl-props { margin-top: 2px; gap: 3px; }
+  #side .pl-props .link { font-size: 11px; }
+  #side #log { min-height: 0; }
+  /* titre du tour + cagnotte sur une ligne, Échanger à côté du bouton principal */
+  #side #controls { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+  #side #controls > * { flex: 1 1 100%; min-width: 0; }
+  #side #controls > .turn-title { flex: 1 1 60%; margin: 0; white-space: nowrap; overflow: hidden; }
+  #side #controls > .turn-title b { overflow: hidden; text-overflow: ellipsis; }
+  #side #controls > .pot-tag { flex: 0 0 auto; margin: 0; padding: 2px 7px; }
+  #side .pot-tag .pt-l { display: none; }
+  #side #controls > .row:not(.sub) { flex: 1 1 55%; }
+  #side #controls > .row:not(.sub):has(.btn ~ .btn) { flex-basis: 100%; flex-wrap: nowrap; }
+  #side #controls > .row:not(.sub) > .btn { flex: 1 1 auto; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+  #side #controls > .row.sub { flex: 0 0 auto; border-top: 0; margin-top: 4px; padding-top: 0; }
+  #side #controls > .row.sub .btn { padding: 7px 9px; }
+  /* joueurs : une ligne fine, propriétés en petites puces, icônes à la place des liens */
+  #side .pl-props { gap: 3px; }
+  #side .grp { padding: 1px; gap: 1px; border-radius: 4px; }
+  #side .chip { height: 12px; min-width: 9px; width: 9px; font-size: 8px; line-height: 12px; }
+  #side .grp-ico { font-size: 9px; }
+  #side .pl-props .lk-t { display: none; }
+  #side .pl-props .lk-i { display: inline; }
+  #side .pl-props .link { font-size: 11px; line-height: 1; text-decoration: none; padding: 0 2px; }
+  #side #log ul { font-size: 11px; }
 }

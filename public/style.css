@@ -361,7 +361,7 @@ body {
 #menu {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
   background: radial-gradient(circle at 50% 30%, #0c1f1766, #07130ecc);
-  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px);
   overflow: auto;
 }
 #menu[hidden] { display: none; }
@@ -595,7 +595,7 @@ button, input, select { font-family: inherit; }
 }
 .logo2d { width: 58%; filter: drop-shadow(0 0 2cqw #00f17733); }
 #board-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 6; }
-#board-tools .btn, #view-btns .btn { background: #01090bcc; color: var(--cream); border: 1px solid var(--line); backdrop-filter: blur(4px); min-width: 38px; }
+#board-tools .btn, #view-btns .btn { background: #01090bcc; color: var(--cream); border: 1px solid var(--line); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); min-width: 38px; }
 #board-tools .btn:hover, #view-btns .btn:hover { border-color: var(--neon); }
 .loading3d { color: var(--neon); font-style: italic; }
 
@@ -606,7 +606,7 @@ button, input, select { font-family: inherit; }
     linear-gradient(#00f1770d 1px, transparent 1px) 0 0 / 44px 44px,
     linear-gradient(90deg, #00f1770d 1px, transparent 1px) 0 0 / 44px 44px,
     var(--bg);
-  backdrop-filter: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 body.in-menu #app { visibility: hidden; }
 .menu-panel { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 0 0 1px #00f17722, 0 30px 80px #000; color: var(--cream); }
@@ -680,7 +680,7 @@ body.in-menu { overflow: hidden; }
 #menu {
   position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px;
   background: radial-gradient(ellipse at center, #01090b55 30%, #01090bdd 100%);
-  backdrop-filter: none; overflow: auto; animation: fade .25s ease;
+  -webkit-backdrop-filter: none; backdrop-filter: none; overflow: auto; animation: fade .25s ease;
 }
 #menu[hidden] { display: none; }
 #menu[data-screen=home] {
@@ -716,7 +716,7 @@ body.in-menu { overflow: hidden; }
 .mpanel {
   width: min(470px, 100%); max-height: 100%; overflow: auto; color: var(--cream);
   background: #0a1512eb; border: 1px solid var(--line); border-top: 2px solid var(--neon); padding: 26px 30px;
-  backdrop-filter: blur(10px); box-shadow: 0 20px 60px #000a;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 20px 60px #000a;
   clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
   animation: rise .3s cubic-bezier(.2, .8, .3, 1);
 }
@@ -989,7 +989,7 @@ body { overflow: hidden; }
   position: absolute; top: 12px; right: 12px; bottom: 12px; width: 370px; max-height: none;
   overflow-y: auto; overscroll-behavior: contain; z-index: 8; gap: 8px; padding: 0; scrollbar-width: thin;
 }
-#side .panel { background: #0a1512e0; backdrop-filter: blur(8px); }
+#side .panel { background: #0a1512e0; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 #side #log { flex: 0 0 auto; min-height: 120px; max-height: 260px; }
 .sheet-handle { display: none; }
 #board-tools { top: 12px; right: calc(var(--inset-r, 0px) + 12px); }
@@ -1047,7 +1047,7 @@ body { overflow: hidden; }
 
 /* ---------- Échange en direct (visible par tous en ligne) ---------- */
 .live-trade { position: fixed; z-index: 60; bottom: calc(var(--inset-b, 0px) + 76px); left: calc((100vw - var(--inset-r, 0px)) / 2); transform: translateX(-50%); width: min(520px, calc(100vw - var(--inset-r, 0px) - 32px));
-  background: rgba(1,9,11,.92); border: 1px solid rgba(0,241,119,.45); border-radius: 14px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); backdrop-filter: blur(6px); animation: ltIn .3s ease both; pointer-events: none; }
+  background: rgba(1,9,11,.92); border: 1px solid rgba(0,241,119,.45); border-radius: 14px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: ltIn .3s ease both; pointer-events: none; }
 .live-trade[hidden] { display: none; }
 .live-trade .lt-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
 .live-trade .lt-h b { color: var(--neon, #00F177); font-style: italic; text-transform: uppercase; letter-spacing: .5px; }
@@ -1101,3 +1101,16 @@ body { overflow: hidden; }
 .thead h2 { margin: 0; }
 .quit-link { font-size: 12px; color: #ff7a72 !important; margin-left: 10px; }
 .quit-link:hover { color: #ff4d42 !important; }
+
+/* ---------- Compatibilité Safari / iPhone ---------- */
+/* Safari peut écraser les éléments d'une colonne flex qui défile : on les empêche de rétrécir */
+.tlist > *, .tpick > *, .tcol > *, .tcat, .tcards, .do-side > *, .live-trade > * { flex-shrink: 0; }
+.tcard { min-width: 0; -webkit-appearance: none; appearance: none; }
+.tpick-card, .tp { -webkit-appearance: none; appearance: none; }
+.tlist, .modal-box { -webkit-overflow-scrolling: touch; }
+.modal-box { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+/* iOS : une forme découpée (clip-path) sur une fenêtre qui défile peut empêcher son contenu de s'afficher */
+@supports (-webkit-touch-callout: none) {
+  .modal-box { clip-path: none; border-radius: 14px; }
+  .live-trade { -webkit-transform: translateX(-50%); }
+}

@@ -621,7 +621,7 @@ function openTrade(partnerId) {
   if (!others.length || !localHuman(p)) return;
   if (partnerId === undefined || !others.some(o => o.id === +partnerId)) return pickTradePartner();
   const b = +partnerId;
-  if (!trade || trade.a !== p.id || trade.b !== b || !trade.giveA) trade = { a: p.id, b, giveA: [], giveB: [], ma: 0, mb: 0 };
+  if (!trade || trade.counter || trade.a !== p.id || trade.b !== b || !trade.giveA) trade = { a: p.id, b, giveA: [], giveB: [], ma: 0, mb: 0 };
   // on retire ce qui n'est plus échangeable (déjà échangé, maisons construites…)
   trade.giveA = trade.giveA.filter(i => tradables(trade.a).includes(i));
   trade.giveB = trade.giveB.filter(i => tradables(trade.b).includes(i));
@@ -664,16 +664,19 @@ function tradeSide(key) {
 function drawTrade() {
   const A = S.players[trade.a];
   const others = alive().filter(o => o !== A);
+  const C = !!trade.counter;
   openModal(`
-    <div class="thead"><h2>🤝 Échange avec ${esc(S.players[trade.b].name)}</h2>
-      <button class="btn alt sm" data-act="trade-back">← Changer de joueur</button></div>
+    <div class="thead"><h2>${C ? `↩️ Contre-offre à ${esc(S.players[trade.b].name)}` : `🤝 Échange avec ${esc(S.players[trade.b].name)}`}</h2>
+      ${C ? '' : '<button class="btn alt sm" data-act="trade-back">← Changer de joueur</button>'}</div>
+    ${C ? `<p class="muted tcounter-hint">Modifiez la proposition : ajoutez ou retirez des propriétés et de l'argent, puis renvoyez-la à ${esc(S.players[trade.b].name)}.</p>` : ''}
     <div class="tgrid">
       <div class="tcol give">${tradeSide('A')}</div>
       <div class="tswap">⇄</div>
       <div class="tcol get">${tradeSide('B')}</div>
     </div>
     <div id="trade-summary"></div>
-    <div class="row end"><button class="btn alt" data-act="close">Annuler</button><button class="btn ok" id="tr-go" data-act="propose">Proposer l'échange</button></div>`, false, 'wide');
+    <div class="row end">${C ? '<button class="btn alt" data-act="counter-back">← Retour à la proposition</button>' : '<button class="btn alt" data-act="close">Annuler</button>'}
+      <button class="btn ok" id="tr-go" data-act="propose">${C ? 'Envoyer la contre-offre' : 'Proposer l\'échange'}</button></div>`, C, 'wide');
   updateTradeSummary();
 }
 
@@ -737,7 +740,7 @@ document.addEventListener('input', e => {
 /* --- Échanges en direct : en ligne, tout le monde voit l'échange se construire --- */
 let tradeDrafting = false, draftTimer = null;
 function liveDraft() {
-  if (!Net.active || !trade) return;
+  if (!Net.active || !trade || trade.counter) return;
   tradeDrafting = true;
   clearTimeout(draftTimer);
   draftTimer = setTimeout(() => { if (tradeDrafting && trade) Net.act('tdraft', { b: trade.b, offer: readOffer() }); }, 120);
@@ -761,7 +764,7 @@ function renderLiveTrade() {
     if (!final && localHuman(A)) show = false;                       // le proposeur a déjà sa fenêtre d'échange
     if (L.status === 'pending' && localHuman(B)) show = false;       // le destinataire a la fenêtre pour répondre
     if (show) {
-      const label = { draft: `<i class="lt-dot"></i> ${esc(A.name)} prépare un échange…`, pending: `⏳ En attente de la réponse de ${esc(B.name)}`,
+      const label = { draft: `<i class="lt-dot"></i> ${esc(A.name)} prépare un échange…`, pending: L.counter ? `↩️ Contre-offre de ${esc(A.name)} à ${esc(B.name)}` : `⏳ En attente de la réponse de ${esc(B.name)}`,
         accepted: '✅ Échange accepté !', refused: '❌ Échange refusé' }[L.status] || '';
       el.className = `live-trade ${L.status}`;
       el.innerHTML = `<div class="lt-h"><b>🤝 Échange en direct</b><span>${label}</span></div>${describeOffer(A, B, L.offer || { giveA: [], giveB: [], ma: 0, mb: 0 })}`;
@@ -777,6 +780,12 @@ function proposeTrade() {
   if (!offer.giveA.length && !offer.giveB.length && !offer.ma && !offer.mb) return alert('L\'échange est vide.');
   if (offer.ma > Math.max(0, A.money)) return alert(`${A.name} n'a pas assez d'argent.`);
   if (offer.mb > B.money) return alert(`${B.name} n'a pas assez d'argent.`);
+  if (Net.active && trade.counter) {
+    Net.act('counter', { offer });
+    openModal(`<h2>↩️ Contre-offre envoyée</h2>${describeOffer(A, B, offer)}<p class="muted">${B.bot ? 'L\'ordinateur répond tout de suite.' : `En attente de la réponse de ${esc(B.name)}…`}</p>
+      <div class="row end"><button class="btn" data-act="close">OK</button></div>`);
+    return;
+  }
   if (Net.active) { // en ligne : l'hôte vérifie, l'autre joueur répond sur son appareil
     Net.act('propose', { b: trade.b, offer });
     openModal(`<h2>🤝 Proposition envoyée</h2>${describeOffer(A, B, offer)}<p class="muted">${B.bot ? 'L\'ordinateur répond tout de suite.' : `En attente de la réponse de ${esc(B.name)}…`}</p>
@@ -789,20 +798,87 @@ function readOffer() {
   return { giveA: [...trade.giveA], giveB: [...trade.giveB], ma: trade.ma || 0, mb: trade.mb || 0 };
 }
 function localTrade(A, B, offer) {
-  trade.offer = offer;
+  const round = trade.counter ? (trade.round || 0) + 1 : 0;
+  trade = { a: A.id, b: B.id, offer, round, isCounter: !!trade.counter };
   const summary = describeOffer(A, B, offer);
+  if (trade.isCounter) log(`↩️ ${A.name} fait une contre-offre à ${B.name}.`);
   if (B.bot) {
     const ok = botAcceptsTrade(B, A, offer);
     if (ok) execTrade();
-    else log(`${B.name} refuse l'échange proposé par ${A.name}.`);
+    else {
+      const c = round < MAX_COUNTERS ? botCounter(B, A, offer) : null;
+      if (c) { // l'ordinateur refuse mais renvoie une contre-offre
+        trade = { a: B.id, b: A.id, offer: c, round: round + 1, isCounter: true };
+        log(`↩️ ${B.name} refuse et fait une contre-offre à ${A.name}.`);
+        render();
+        return showTradeOffer(trade, true);
+      }
+      log(`${B.name} refuse l'échange proposé par ${A.name}.`);
+    }
     openModal(`<h2>${ok ? '✅ Échange accepté' : '❌ Échange refusé'}</h2>${summary}
       <div class="row end"><button class="btn" data-act="close">OK</button></div>`);
     render();
-  } else {
-    openModal(`<h2>🤝 ${B.token} ${esc(B.name)}, acceptez-vous ?</h2>${summary}
-      <p class="muted">Passez l'appareil à ${esc(B.name)}.</p>
-      <div class="row end"><button class="btn danger" data-act="trej">Refuser</button><button class="btn ok" data-act="tacc">Accepter</button></div>`);
+  } else showTradeOffer(trade, true);
+}
+
+// Proposition reçue : accepter, refuser ou faire une contre-offre.
+// pt = { a: proposeur, b: destinataire, offer, round, isCounter }
+const MAX_COUNTERS = 6;
+function showTradeOffer(pt, local) {
+  const A = S.players[pt.a], B = S.players[pt.b];
+  const title = pt.isCounter
+    ? `↩️ ${A.token} ${esc(A.name)} ${A.bot ? 'refuse et vous fait' : 'vous fait'} une contre-offre`
+    : local ? `🤝 ${B.token} ${esc(B.name)}, acceptez-vous ?` : `🤝 ${A.token} ${esc(A.name)} vous propose un échange`;
+  const canCounter = (pt.round || 0) < MAX_COUNTERS;
+  openModal(`<h2>${title}</h2>${describeOffer(A, B, pt.offer)}
+    ${local && !A.bot && !B.bot ? `<p class="muted">Passez l'appareil à ${esc(B.name)}.</p>` : ''}
+    ${canCounter ? '' : '<p class="muted">Dernière proposition : plus de contre-offre possible.</p>'}
+    <div class="row end"><button class="btn danger" data-act="trej">Refuser</button>
+      ${canCounter ? '<button class="btn alt" data-act="tcounter">↩️ Contre-offre</button>' : ''}
+      <button class="btn ok" data-act="tacc">Accepter</button></div>`, !local);
+}
+// Ouvre l'éditeur d'échange du point de vue du destinataire, pré-rempli avec la proposition
+function openCounter(pt) {
+  const o = pt.offer;
+  trade = { a: pt.b, b: pt.a, giveA: o.giveB.filter(i => tradables(pt.b).includes(i)), giveB: o.giveA.filter(i => tradables(pt.a).includes(i)),
+    ma: Math.min(o.mb || 0, Math.max(0, S.players[pt.b].money)), mb: Math.min(o.ma || 0, Math.max(0, S.players[pt.a].money)),
+    counter: true, round: pt.round || 0, from: pt };
+  drawTrade();
+}
+
+// L'ordinateur ajuste une proposition jusqu'à ce qu'elle lui convienne (ou abandonne)
+function botCounter(bot, other, o) {
+  const c = { giveA: [...o.giveA], giveB: [...o.giveB], ma: o.ma || 0, mb: o.mb || 0 };
+  const evalC = () => {
+    let get = c.ma, give = c.mb;
+    c.giveA.forEach(i => { get += botValue(bot, i, true); });
+    c.giveB.forEach(i => {
+      give += botValue(bot, i, false);
+      const sp = SPACES[i];
+      if (sp.type === 'prop' && GROUP_MEMBERS[sp.group].every(j => j === i || S.props[j].owner === other.id || c.giveB.includes(j))) give += sp.price * 2;
+    });
+    return give * 1.15 + 10 - get; // ce qui manque pour que l'ordi accepte
+  };
+  const ceil10 = v => Math.ceil(v / 10) * 10;
+  for (let k = 0; k < 8; k++) {
+    const miss = evalC();
+    if (miss <= 0) break;
+    if (c.mb > 0) { c.mb = Math.max(0, c.mb - ceil10(miss)); continue; }           // l'ordi donne moins d'argent
+    const room = Math.floor((Math.max(0, other.money) - c.ma) / 10) * 10;
+    if (room >= ceil10(miss)) { c.ma += ceil10(miss); continue; } // il demande un complément
+    if (c.giveB.length > 1 || (c.giveB.length && (c.giveA.length || c.ma))) {       // il garde son bien le plus précieux
+      const best = c.giveB.slice().sort((x, y) => botValue(bot, y, false) - botValue(bot, x, false))[0];
+      c.giveB = c.giveB.filter(i => i !== best);
+      continue;
+    }
+    return null;
   }
+  if (evalC() > 0 || (!c.giveB.length && !c.mb) || (!c.giveA.length && !c.ma)) return null;
+  if (c.ma > Math.max(0, other.money)) return null;
+  const same = c.ma === (o.ma || 0) && c.mb === (o.mb || 0) && c.giveA.length === o.giveA.length && c.giveB.length === o.giveB.length;
+  if (same) return null;
+  // vue du proposeur (l'ordi) : il donne giveB et reçoit giveA
+  return { giveA: c.giveB, giveB: c.giveA, ma: c.mb, mb: c.ma };
 }
 
 function describeOffer(A, B, o) {
@@ -1530,6 +1606,16 @@ const ACTIONS = {
   'trade-partner': id => openTrade(+id),
   'trade-back': pickTradePartner,
   tacc: () => { closeModal(); if (Net.active) return Net.act('respond', true); execTrade(); render(); },
+  tcounter: () => {
+    if (Net.active) { const pt = S.pendingTrade; if (pt) openCounter(pt); return; }
+    if (trade && trade.offer) openCounter(trade);
+  },
+  'counter-back': () => {
+    const pt = Net.active ? S.pendingTrade : trade && trade.from;
+    if (!pt) return closeModal();
+    if (!Net.active) trade = { a: pt.a, b: pt.b, offer: pt.offer, round: pt.round, isCounter: pt.isCounter };
+    showTradeOffer(pt, !Net.active);
+  },
   trej: () => { closeModal(); if (Net.active) return Net.act('respond', false); log(`${S.players[trade.b].name} refuse l'échange.`); render(); },
   deed: i => showDeed(+i),
   inventory: showInventory,

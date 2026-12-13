@@ -162,6 +162,18 @@ const Net = (() => {
       case 'propose':
         if (myTurn) hostPropose(p, arg);
         return;
+      case 'counter': { // le destinataire renvoie une proposition modifiée
+        const pt = S.pendingTrade;
+        if (!pt || S.players[pt.b] !== p || (pt.round || 0) >= MAX_COUNTERS) return;
+        const o = arg && arg.offer;
+        if (!validOffer(p.id, pt.a, o)) return notice(p.id, 'Contre-offre impossible.');
+        S.pendingTrade = null;
+        o.giveA = o.giveA.map(Number); o.giveB = o.giveB.map(Number);
+        log(`↩️ ${p.name} fait une contre-offre à ${S.players[pt.a].name}.`);
+        deliverOffer(p, S.players[pt.a], o, (pt.round || 0) + 1, true);
+        render();
+        return;
+      }
       case 'respond': {
         const pt = S.pendingTrade;
         if (!pt || S.players[pt.b] !== p) return;
@@ -196,18 +208,35 @@ const Net = (() => {
     const o = arg && arg.offer;
     if (!S.players[b] || !validOffer(p.id, b, o)) return notice(p.id, 'Échange impossible.');
     o.giveA = o.giveA.map(Number); o.giveB = o.giveB.map(Number);
-    const B = S.players[b];
-    const id = Date.now();
-    if (B.bot) {
-      S.tradeLive = { id, a: p.id, b, offer: o, status: botAcceptsTrade(B, p, o) ? 'accepted' : 'refused' };
-      if (S.tradeLive.status === 'accepted') { trade = { a: p.id, b, offer: o }; execTrade(); notice(p.id, `✅ ${B.name} accepte l'échange.`); }
-      else { log(`${B.name} refuse l'échange proposé par ${p.name}.`); notice(p.id, `❌ ${B.name} refuse l'échange.`); }
-    } else {
-      S.pendingTrade = { id, a: p.id, b, offer: o };
-      S.tradeLive = { id, a: p.id, b, offer: o, status: 'pending' };
-      log(`🤝 ${p.name} propose un échange à ${B.name}…`);
-    }
+    log(`🤝 ${p.name} propose un échange à ${S.players[b].name}…`);
+    deliverOffer(p, S.players[b], o, 0, false);
     render();
+  }
+  // Transmet une proposition (ou une contre-offre) : l'ordinateur répond aussitôt,
+  // un humain la reçoit sur son appareil.
+  function deliverOffer(A, B, o, round, isCounter) {
+    const id = Date.now() + Math.random();
+    if (B.bot) {
+      if (botAcceptsTrade(B, A, o)) {
+        S.tradeLive = { id, a: A.id, b: B.id, offer: o, status: 'accepted', counter: isCounter };
+        trade = { a: A.id, b: B.id, offer: o }; execTrade();
+        notice(A.id, `✅ ${B.name} accepte ${isCounter ? 'votre contre-offre' : 'l\'échange'}.`);
+        return;
+      }
+      const c = round < MAX_COUNTERS ? botCounter(B, A, o) : null;
+      if (c) {
+        log(`↩️ ${B.name} refuse et fait une contre-offre à ${A.name}.`);
+        S.pendingTrade = { id, a: B.id, b: A.id, offer: c, round: round + 1, isCounter: true };
+        S.tradeLive = { id, a: B.id, b: A.id, offer: c, status: 'pending', counter: true };
+        return;
+      }
+      S.tradeLive = { id, a: A.id, b: B.id, offer: o, status: 'refused', counter: isCounter };
+      log(`${B.name} refuse l'échange proposé par ${A.name}.`);
+      notice(A.id, `❌ ${B.name} refuse l'échange.`);
+      return;
+    }
+    S.pendingTrade = { id, a: A.id, b: B.id, offer: o, round, isCounter };
+    S.tradeLive = { id, a: A.id, b: B.id, offer: o, status: 'pending', counter: isCounter };
   }
   // Échange en cours de préparation : diffusé à tous les joueurs
   function hostDraft(fromId, arg) {
@@ -249,9 +278,7 @@ const Net = (() => {
     const pt = S.pendingTrade;
     if (pt && pt.id !== seenTrade && localHuman(S.players[pt.b])) {
       seenTrade = pt.id;
-      const A = S.players[pt.a], B = S.players[pt.b];
-      openModal(`<h2>🤝 ${A.token} ${esc(A.name)} vous propose un échange</h2>${describeOffer(A, B, pt.offer)}
-        <div class="row end"><button class="btn danger" data-act="trej">Refuser</button><button class="btn ok" data-act="tacc">Accepter</button></div>`, true);
+      showTradeOffer(pt, false);
     }
   }
 

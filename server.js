@@ -177,7 +177,7 @@ app.get('/api/me', route(async (req, res) => {
 }));
 
 // Les comptes se créent et se connectent sur le launcher PGU (un seul profil pour tous les jeux)
-const PGU_ONLY = 'Les comptes se créent maintenant sur Pathy\'s Gaming Universe : utilisez « Se connecter avec PGU ».';
+const PGU_ONLY = 'Les comptes se créent maintenant sur Play Games Universe : utilisez « Se connecter avec PGU ».';
 app.post('/api/signup', route(async () => fail(410, PGU_ONLY)));
 app.post('/api/login', route(async () => fail(410, PGU_ONLY)));
 app.get('/api/pgu', (req, res) => res.json({ url: pgu.PGU_URL, game: pgu.GAME }));
@@ -198,7 +198,7 @@ app.post('/api/pgu-login', route(async (req, res) => {
     }
   }
   if (!u) {
-    // Compte créé au premier passage, avec le pseudo du profil PGU (Pathy -> Pathy2 s'il est déjà pris ici)
+    // Compte créé au premier passage, avec le pseudo du profil PGU (Alex -> Alex2 s'il est déjà pris ici)
     const base = PSEUDO_RE.test(c.name) ? c.name : 'Joueur';
     for (let i = 1; !u; i++) {
       const n = i === 1 ? '' : String(i), pseudo = base.slice(0, 16 - n.length) + n, id = randomId(), salt = crypto.randomBytes(16).toString('hex');

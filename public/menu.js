@@ -124,7 +124,7 @@ const Menu = (() => {
           <button class="mbtn primary pgu-btn" type="button" data-act="m-pgu"><img src="img/pgu-logo.png" alt="">Se connecter avec PGU</button>
           ${window.PGU_ERROR ? `<p class="m-msg err">${esc(window.PGU_ERROR)}</p>` : ''}
         </div>
-        <p class="m-note">Un seul profil pour tous les jeux de <b>Pathy's Gaming Universe</b> : créez-le une fois, jouez partout.</p>
+        <p class="m-note">Un seul profil pour tous les jeux de <b>Play Games Universe</b> : créez-le une fois, jouez partout.</p>
         <div class="auth-foot"><button class="link" data-act="settings">Paramètres</button> · <button class="link" data-act="rules">Règles du jeu</button></div>`;
       const tabs = `<div class="m-tabs">
         <button class="${authTab === 'login' ? 'on' : ''}" data-act="m-tab" data-arg="login">Connexion</button>

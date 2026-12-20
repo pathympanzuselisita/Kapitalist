@@ -70,7 +70,7 @@ les comptes sont alors enregistrés dans le navigateur uniquement.
 | `public/board2d.js`  | Plateau 2D (mode léger) |
 | `public/style.css`   | Apparence |
 
-## Profil PGU (Pathy's Gaming Universe)
+## Profil PGU (Play Games Universe)
 
 En ligne, les comptes se créent sur le launcher **PGU** : un seul profil pour tous les jeux.
 Le launcher ouvre Kapitalist avec un badge signé (`#pgu=…`) ; le serveur le vérifie (`pgu.js`, clé publique
